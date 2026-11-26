@@ -3,7 +3,7 @@ MT.store = (() => {
   const KEY = 'mathtime-v2';
   const OLD_KEY = 'mathtime-progress-v1';
   const WRONG_MAX = 60;
-  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {} });
+  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {} });
 
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -40,9 +40,17 @@ MT.store = (() => {
     return d;
   };
 
+  const dataOf = pid => (pid ? db.data[pid] || blank() : data());
+  // 이번 주(월요일 시작)의 날짜 7개
+  const weekDays = (key = dayKey()) => { const [y, m, d] = key.split('-').map(Number); const wd = (new Date(y, m - 1, d).getDay() + 6) % 7; return Array.from({ length: 7 }, (_, k) => addDays(key, k - wd)); };
+  // 이번 주 기록: 푼 문제 수, 공부한 날 수
+  function week(pid) {
+    const days = dataOf(pid).days || {}, ks = weekDays();
+    return { key: ks[0], solved: ks.reduce((a, k) => a + ((days[k] && days[k].solved) || 0), 0), days: ks.filter(k => days[k] && days[k].solved).length, list: ks };
+  }
   // 연속 학습일: 오늘(또는 어제)까지 하루도 빠지지 않고 문제를 푼 날 수
-  function streak() {
-    const days = data().days;
+  function streak(pid) {
+    const days = dataOf(pid).days || {};
     let k = dayKey();
     if (!(days[k] && days[k].solved)) k = addDays(k, -1);
     let n = 0;
@@ -91,13 +99,33 @@ MT.store = (() => {
     save();
     return correct > best;
   }
+  // 단원 평가·학기 총정리 점수 (100점 만점)
+  function recordExam(key, score) {
+    const d = data(), e = (d.exams[key] = d.exams[key] || { best: 0, last: 0, n: 0 });
+    e.last = score; e.n++; if (score > e.best) e.best = score;
+    save();
+  }
+  // 이번 주 목표를 이루었는지 확인 (처음 이룬 순간 true)
+  function checkGoal() {
+    const d = data(), w = week();
+    if (d.goalsMet[w.key] || w.solved < d.goal.solved || w.days < d.goal.days) return false;
+    d.goalsMet[w.key] = true; save(); return true;
+  }
+  // 백업: 모든 프로필과 기록을 한 덩어리로
+  const exportAll = () => ({ app: 'MathTime', version: 2, saved: new Date().toISOString(), db });
+  function importAll(obj) {
+    const x = obj && obj.app === 'MathTime' ? obj.db : obj;
+    if (!x || !Array.isArray(x.profiles) || typeof x.data !== 'object') throw new Error('수학 시간 백업 파일이 아니에요.');
+    db = { profiles: x.profiles, current: x.current || (x.profiles[0] && x.profiles[0].id) || null, data: x.data, settings: { theme: 'light', font: 'm', ...(x.settings || {}) } };
+    save();
+  }
   function setStars(key, s) {
     const d = data();
     if (!(d.stars[key] >= s)) { d.stars[key] = s; save(); }
   }
 
   return {
-    dayKey, addDays, save, data, me, streak, record, recordDrill, reviewWrong, setStars,
+    dayKey, addDays, save, data, me, streak, week, record, recordDrill, recordExam, checkGoal, reviewWrong, setStars, exportAll, importAll,
     profiles: () => db.profiles,
     current: () => db.current,
     setCurrent(id) { db.current = id; save(); },

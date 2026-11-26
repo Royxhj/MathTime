@@ -10,7 +10,7 @@ MT.badges = (() => {
   };
   const LIST = [
     { id: 'first', icon: '🌱', name: '첫걸음', desc: '첫 문제를 풀었어요', ok: d => total(d) >= 1 },
-    { id: 's100', icon: '💯', name: '문제 100개', desc: '문제를 100개 풀었어요', ok: d => total(d) >= 100 },
+    { id: 's100', icon: '✏️', name: '문제 100개', desc: '문제를 100개 풀었어요', ok: d => total(d) >= 100 },
     { id: 's500', icon: '🔥', name: '문제 500개', desc: '문제를 500개 풀었어요', ok: d => total(d) >= 500 },
     { id: 's1000', icon: '🚀', name: '문제 1000개', desc: '문제를 1000개 풀었어요', ok: d => total(d) >= 1000 },
     { id: 'st3', icon: '📅', name: '3일 연속', desc: '3일 연속으로 공부했어요', ok: () => S().streak() >= 3 },
@@ -25,7 +25,10 @@ MT.badges = (() => {
     { id: 'hard5', icon: '🥇', name: '도전왕', desc: '도전 단계 별 3개 단원이 5개예요', ok: d => hard3(d) >= 5 },
     { id: 'drill20', icon: '⚡', name: '번개 계산', desc: '계산 연습에서 1분에 20개 이상 맞혔어요', ok: d => Object.values(d.drills).some(v => v >= 20) },
     { id: 'grade', icon: '📚', name: '학년 정복', desc: '내 학년 모든 단원에서 별을 받았어요', ok: d => { const u = myUnits(); return u.length > 0 && u.every(id => d.stars[id] >= 1); } },
-    { id: 'acc', icon: '🎯', name: '백발백중', desc: '하루에 20문제 이상, 90% 넘게 맞혔어요', ok: d => Object.values(d.days).some(x => x.solved >= 20 && x.correct / x.solved >= 0.9) },
+    { id: 'goal1', icon: '🎯', name: '목표 달성', desc: '이번 주 목표를 처음 이루었어요', ok: d => Object.keys(d.goalsMet || {}).length >= 1 },
+    { id: 'goal4', icon: '🗻', name: '꾸준왕', desc: '주간 목표를 4번 이루었어요', ok: d => Object.keys(d.goalsMet || {}).length >= 4 },
+    { id: 'exam100', icon: '💯', name: '만점', desc: '단원 평가나 총정리에서 100점을 받았어요', ok: d => Object.values(d.exams || {}).some(e => e.best >= 100) },
+    { id: 'acc', icon: '🏹', name: '백발백중', desc: '하루에 20문제 이상, 90% 넘게 맞혔어요', ok: d => Object.values(d.days).some(x => x.solved >= 20 && x.correct / x.solved >= 0.9) },
   ];
   // 새로 받은 배지 목록을 돌려준다
   function check() {

@@ -39,11 +39,18 @@
     const t = document.createElement('div');
     t.className = 'toast';
     t.innerHTML = html;
+    t.style.top = `${18 + document.querySelectorAll('.toast').length * 60}px`;
     document.body.appendChild(t);
     setTimeout(() => t.classList.add('out'), ms);
     setTimeout(() => t.remove(), ms + 400);
   }
-  const checkBadges = () => MT.badges.check().forEach((b, i) => setTimeout(() => toast(`<span class="t-big">${b.icon}</span> 새 배지! <b>${b.name}</b>`, 3200), i * 900));
+  // 배지와 이번 주 목표 확인 → 축하
+  const checkBadges = () => {
+    if (S.me() && S.checkGoal()) { toast('🎯 이번 주 목표를 이루었어요! 최고예요!', 3500); MT.fx.celebrate(); }
+    const got = MT.badges.check();
+    got.forEach((b, i) => setTimeout(() => toast(`<span class="t-big">${b.icon}</span> 새 배지! <b>${b.name}</b>`, 3200), i * 900));
+    if (got.length) { MT.fx.fanfare(); MT.fx.confetti(40); }
+  };
 
   // ---------- 읽어 주기 ----------
   function speakEl(el) {
@@ -131,6 +138,8 @@
             <p>${streak ? `🔥 <b>${streak}일</b> 연속 공부 중` : '오늘 첫 문제를 풀어 볼까요?'} · 오늘 푼 문제 <b>${today.solved}</b>개</p></div>
         </section>
         <div id="installBox"></div>
+        ${recoCard()}
+        ${goalCard()}
         <nav class="big-menu">
           <a class="bm today${doneToday ? ' done' : ''}" href="#/today"><span>☀️</span><b>오늘의 학습</b><small>${doneToday ? '오늘 완료! ✅ 한 번 더 해도 돼요' : `${TODAY_N}문제 · 약 5분`}</small></a>
           <a class="bm wrong" href="#/wrong"><span>📝</span><b>오답노트</b><small>${d.wrong.length ? `다시 풀 문제 ${d.wrong.length}개` : '틀린 문제가 없어요'}</small></a>
@@ -144,6 +153,9 @@
         <nav class="foot-menu">
           <a href="#/badges">🏅<span>배지 ${badgeN}/${MT.badges.LIST.length}</span></a>
           <a href="#/report">📊<span>학습 리포트</span></a>
+          <a href="#/family">👨‍👩‍👧<span>가족 순위</span></a>
+          <a href="#/print">🖨️<span>학습지 인쇄</span></a>
+          <a href="#/profiles">👤<span>프로필 바꾸기</span></a>
           <a href="#/settings">⚙️<span>설정</span></a>
         </nav>
       </main>`;
@@ -159,8 +171,9 @@
     const st = S.data().stars;
     $app.innerHTML = header(`${g.icon} ${g.grade}학년`, '#/') + `
       <main class="wrap">
-        ${g.semesters.map(s => `
-          <h2 class="sec-title">${s.name}</h2>
+        ${g.semesters.map((s, si) => `
+          <div class="sem-head"><h2 class="sec-title">${s.name}</h2>
+            <a class="btn mini exam-link" href="#/exam/${g.grade}-${si}">📋 ${s.name} 총정리${S.data().exams[`sem${g.grade}-${si}`] ? ` · 최고 ${S.data().exams[`sem${g.grade}-${si}`].best}점` : ''}</a></div>
           <div class="units">
             ${s.units.map(u => `
               <a class="unit-card" href="#/unit/${u.id}" style="--c:${g.color}">
@@ -192,6 +205,7 @@
               <span class="t-icon">${t.icon}</span><b>${t.name}</b><small>${t.desc}</small>${stars(st[id + t.key] || 0)}
             </a>`).join('')}
         </div>
+        <a class="menu-btn exam wide" href="#/unit/${id}/exam"><span>📋</span>단원 평가<small>10문제 · 힌트 없이 실력 확인${S.data().exams[id] ? ` · 최고 ${S.data().exams[id].best}점` : ''}</small></a>
       </main>`;
   }
 
@@ -241,6 +255,29 @@
     return `<div class="ans-row"><span class="ans-label">답</span><input id="ans" class="ans" inputmode="decimal" autocomplete="off" placeholder="?" aria-label="답">${unit}</div>`;
   }
   const stepsHTML = p => `<ol class="steps">${p.steps.map(s => `<li>${s}</li>`).join('')}</ol>`;
+
+  // ---------- 화면 숫자판 (휴대폰 키보드 대신) ----------
+  const useKeypad = () => { const k = S.settings().keypad || 'auto'; return k === 'on' || (k === 'auto' && matchMedia('(pointer: coarse)').matches); };
+  const padHTML = multi => `<div class="keypad qpad no-read">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'].map(k => `<button class="key" data-pk="${k}">${k}</button>`).join('')}${multi ? '<button class="key next" data-pk="next">다음 칸 ▶</button>' : ''}</div>`;
+  function attachKeypad(root) {
+    const inputs = [...root.querySelectorAll('.answer-card input')];
+    if (!inputs.length) return;
+    let cur = inputs[0];
+    const mark = () => inputs.forEach(x => x.classList.toggle('cur', x === cur));
+    inputs.forEach(inp => { inp.setAttribute('inputmode', 'none'); inp.addEventListener('focus', () => { cur = inp; mark(); }); inp.addEventListener('click', () => { cur = inp; mark(); }); });
+    mark();
+    root.querySelectorAll('[data-pk]').forEach(b => {
+      b.addEventListener('mousedown', e => e.preventDefault());
+      b.onclick = () => {
+        if (cur.disabled) return;
+        const k = b.dataset.pk;
+        if (k === '⌫') cur.value = cur.value.slice(0, -1);
+        else if (k === 'next') cur = inputs[(inputs.indexOf(cur) + 1) % inputs.length];
+        else if (cur.value.length < 10) cur.value += k;
+        mark();
+      };
+    });
+  }
   function judge(p) {
     if (p.type === 'fraction') {
       const n = parseInt($('#an').value, 10), d = parseInt($('#ad').value, 10);
@@ -296,6 +333,7 @@
     function result(ok, btn) {
       if (st.done) return;
       const p = st.p;
+      if (ok) MT.fx.right(); else MT.fx.wrong();
       if (ok) {
         st.results[st.i] = st.tries === 0 ? 1 : 0.5;
         if (btn) btn.classList.add('right');
@@ -342,6 +380,7 @@
           </section>
           <section class="card answer-card">
             ${answerUI(p)}
+            ${p.type !== 'choice' && useKeypad() ? padHTML(p.type !== 'number') : ''}
             <div class="row">
               <button class="btn ghost" id="hintBtn">💡 힌트</button>
               ${p.type === 'choice' ? '' : '<button class="btn primary" id="check">확인하기</button>'}
@@ -369,7 +408,8 @@
           });
         });
         const first = $app.querySelector('.answer-card input');
-        if (first && matchMedia('(pointer: fine)').matches) first.focus();
+        if (useKeypad()) attachKeypad($app);
+        else if (first && matchMedia('(pointer: fine)').matches) first.focus();
       }
       window.scrollTo(0, 0);
     }
@@ -403,6 +443,7 @@
       finish: rs => {
         const s = starOf(scoreOf(rs), ROUND);
         S.setStars(id + t.key, s);
+        if (s === 3) setTimeout(MT.fx.celebrate, 200);
         return `<section class="card result"><div class="big-stars">${stars(s)}</div><h2>${MSG[s]}</h2>
           <p>${ROUND}문제 중 <b>${rs.filter(r => r > 0).length}</b>문제를 맞혔어요!</p>
           ${s === 3 && tier !== 'hard' ? `<p>다음 단계 <a class="link" href="#/unit/${id}/practice/${tier === 'basic' ? 'normal' : 'hard'}">${tier === 'basic' ? '⭐ 실력' : '🏆 도전'}</a>에 도전해 볼까요?</p>` : ''}
@@ -505,8 +546,8 @@
       const submit = () => {
         if (!typed) return;
         solved++;
-        if (Math.abs(Number(typed) - cur.a) < 1e-9) { correct++; $('#dc').textContent = correct; show('right'); setTimeout(nextQ, 180); }
-        else { show('wrong'); setTimeout(() => { typed = ''; $('#da').innerHTML = `정답 ${cur.a}`; setTimeout(nextQ, 700); }, 250); }
+        if (Math.abs(Number(typed) - cur.a) < 1e-9) { correct++; MT.fx.right(); $('#dc').textContent = correct; show('right'); setTimeout(nextQ, 180); }
+        else { MT.fx.wrong(); show('wrong'); setTimeout(() => { typed = ''; $('#da').innerHTML = `정답 ${cur.a}`; setTimeout(nextQ, 700); }, 250); }
       };
       const press = k => {
         if (left <= 0) return;
@@ -595,6 +636,17 @@
           <div class="seg">${[['light', '☀️ 밝게'], ['dark', '🌙 어둡게']].map(([k, l]) => `<button class="seg-btn${st.theme === k ? ' on' : ''}" data-theme="${k}">${l}</button>`).join('')}</div>
           <label class="f-label">글자 크기</label>
           <div class="seg">${[['s', '작게'], ['m', '보통'], ['l', '크게']].map(([k, l]) => `<button class="seg-btn${st.font === k ? ' on' : ''}" data-font="${k}">${l}</button>`).join('')}</div>
+          <label class="f-label">효과음</label>
+          <div class="seg">${[[true, '🔔 켜기'], [false, '🔕 끄기']].map(([k, l]) => `<button class="seg-btn${(st.sound !== false) === k ? ' on' : ''}" data-sound="${k}">${l}</button>`).join('')}</div>
+          <label class="f-label">답 쓰는 숫자판</label>
+          <div class="seg">${[['auto', '자동 (휴대폰·태블릿)'], ['on', '항상'], ['off', '쓰지 않기']].map(([k, l]) => `<button class="seg-btn${(st.keypad || 'auto') === k ? ' on' : ''}" data-pad="${k}">${l}</button>`).join('')}</div>
+        </section>
+        <h2 class="sec-title">💾 기록 백업</h2>
+        <section class="card">
+          <p>학습 기록은 이 기기의 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 파일로 저장해 두세요.</p>
+          <div class="row wrap-row"><button class="btn primary" id="exportBtn">📤 기록을 파일로 저장</button><button class="btn" id="importBtn">📥 파일에서 불러오기</button></div>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+          <p class="f-err" id="bkMsg"></p>
         </section>
         <h2 class="sec-title">프로필</h2>
         <section class="card">
@@ -605,6 +657,31 @@
       </main>`;
     $app.querySelectorAll('[data-theme]').forEach(b => (b.onclick = () => { S.setSetting('theme', b.dataset.theme); applySettings(); viewSettings(); }));
     $app.querySelectorAll('[data-font]').forEach(b => (b.onclick = () => { S.setSetting('font', b.dataset.font); applySettings(); viewSettings(); }));
+    $app.querySelectorAll('[data-sound]').forEach(b => (b.onclick = () => { S.setSetting('sound', b.dataset.sound === 'true'); MT.fx.right(); viewSettings(); }));
+    $app.querySelectorAll('[data-pad]').forEach(b => (b.onclick = () => { S.setSetting('keypad', b.dataset.pad); viewSettings(); }));
+    $('#exportBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(S.exportAll(), null, 1)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `수학시간-기록-${S.dayKey()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      $('#bkMsg').textContent = '✅ 파일로 저장했어요. 다운로드 폴더를 확인해 보세요.';
+    };
+    $('#importBtn').onclick = () => $('#importFile').click();
+    $('#importFile').onchange = async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const obj = JSON.parse(await file.text());
+        if (!confirm('지금 이 기기의 기록을 파일의 기록으로 바꿀까요? 지금 기록은 사라져요.')) return;
+        S.importAll(obj);
+        applySettings();
+        toast('📥 기록을 불러왔어요!');
+        location.hash = '#/';
+      } catch (err) { $('#bkMsg').textContent = '❌ 불러오지 못했어요: ' + (err.message || '파일을 확인해 주세요.'); }
+    };
     $app.querySelectorAll('[data-use]').forEach(b => (b.onclick = () => { S.setCurrent(b.dataset.use); viewSettings(); }));
     $app.querySelectorAll('[data-del]').forEach(b => (b.onclick = () => {
       const p = S.profiles().find(x => x.id === b.dataset.del);
@@ -613,6 +690,188 @@
       if (!S.profiles().length) location.hash = '#/';
       viewSettings();
     }));
+  }
+
+  // ======================================================================
+  // 다음 공부 추천
+  // ======================================================================
+  function recommend() {
+    const me = S.me(), d = S.data();
+    if (!me) return null;
+    const mine = allUnits().filter(u => u.grade === me.grade);
+    const acc = id => { const s = d.stats[id]; return s && s.solved >= 3 ? s.correct / s.solved : null; };
+    if (d.wrong.length >= 5) return { icon: '📝', text: `오답노트에 다시 풀 문제가 ${d.wrong.length}개 있어요`, sub: '틀린 문제부터 졸업시켜 볼까요?', href: '#/wrong' };
+    const weak = mine.filter(u => acc(u.id) !== null && acc(u.id) < 0.6).sort((a, b) => acc(a.id) - acc(b.id))[0];
+    if (weak) return { icon: '📖', text: `${weak.title} 정답률이 ${Math.round(acc(weak.id) * 100)}%예요`, sub: '개념을 다시 보고 🌱 기본 단계부터 풀어 봐요', href: `#/unit/${weak.id}/learn/0` };
+    const mid = mine.find(u => d.stars[u.id] >= 1 && d.stars[u.id] < 3);
+    if (mid) return { icon: '⭐', text: `${mid.title} 별 3개에 도전해요`, sub: `지금 별 ${d.stars[mid.id]}개 · 실력 단계 다시 풀기`, href: `#/unit/${mid.id}/practice/normal` };
+    const next = mine.find(u => !d.stats[u.id]);
+    if (next) return { icon: '🆕', text: `새 단원: ${next.sem} ${next.title}`, sub: '개념 배우기부터 시작해요', href: `#/unit/${next.id}/learn/0` };
+    const hard = mine.find(u => d.stars[u.id] >= 3 && !(d.stars[u.id + '@h'] >= 3));
+    if (hard) return { icon: '🏆', text: `${hard.title} 도전 단계`, sub: '실력 별 3개! 응용 문제에 도전해요', href: `#/unit/${hard.id}/practice/hard` };
+    const exam = mine.find(u => !(d.exams[u.id] && d.exams[u.id].best >= 90));
+    if (exam) return { icon: '📋', text: `${exam.title} 단원 평가`, sub: '90점 이상을 목표로!', href: `#/unit/${exam.id}/exam` };
+    return { icon: '🎉', text: `${me.grade}학년 단원을 모두 끝냈어요!`, sub: '다음 학년을 미리 공부하거나 계산 연습을 해 봐요', href: '#/drill' };
+  }
+  const recoCard = () => { const r = recommend(); return r ? `<a class="reco" href="${r.href}"><span class="r-icon">${r.icon}</span><div><small>🧭 다음 공부 추천</small><b>${r.text}</b><span>${r.sub}</span></div><span class="r-go">▶</span></a>` : ''; };
+
+  // ======================================================================
+  // 이번 주 목표
+  // ======================================================================
+  const bar = (v, max) => `<div class="pbar"><div style="width:${Math.min(100, (v / max) * 100)}%"></div></div>`;
+  function goalCard() {
+    const d = S.data(), w = S.week(), met = d.goalsMet[w.key];
+    return `<a class="goal-card${met ? ' met' : ''}" href="#/goal"><div class="g-row"><b>🎯 이번 주 목표</b><small>${met ? '달성! 🎉' : '바꾸기 ▶'}</small></div>
+      <div class="g-line"><span>문제 ${w.solved} / ${d.goal.solved}개</span>${bar(w.solved, d.goal.solved)}</div>
+      <div class="g-line"><span>공부한 날 ${w.days} / ${d.goal.days}일</span>${bar(w.days, d.goal.days)}</div></a>`;
+  }
+  function viewGoal() {
+    const d = S.data();
+    const draw = () => {
+      $app.innerHTML = header('🎯 이번 주 목표', '#/') + `
+        <main class="wrap"><section class="card form">
+          <p>월요일부터 일요일까지 이룰 목표를 정해요. 이루면 축하해 줄게요! 🎉</p>
+          <label class="f-label">푼 문제 수</label>
+          <div class="w-step big"><button class="w-btn" data-k="solved" data-d="-10">−10</button><b>${d.goal.solved}개</b><button class="w-btn" data-k="solved" data-d="10">+10</button></div>
+          <label class="f-label">공부한 날</label>
+          <div class="w-step big"><button class="w-btn" data-k="days" data-d="-1">−1</button><b>${d.goal.days}일</b><button class="w-btn" data-k="days" data-d="1">+1</button></div>
+          ${goalCard().replace('href="#/goal"', '')}
+          <div class="row"><a class="btn primary" href="#/">저장했어요 ✔</a></div>
+        </section></main>`;
+      $app.querySelectorAll('[data-k]').forEach(b => (b.onclick = () => {
+        const k = b.dataset.k, v = d.goal[k] + +b.dataset.d;
+        d.goal[k] = k === 'solved' ? Math.max(10, Math.min(500, v)) : Math.max(1, Math.min(7, v));
+        S.save();
+        draw();
+      }));
+    };
+    draw();
+  }
+
+  // ======================================================================
+  // 가족 순위
+  // ======================================================================
+  function viewFamily() {
+    const rows = S.profiles().map(p => ({ p, w: S.week(p.id), st: S.streak(p.id) })).sort((a, b) => b.w.solved - a.w.solved || b.w.days - a.w.days);
+    const medal = i => ['🥇', '🥈', '🥉'][i] || `${i + 1}`;
+    $app.innerHTML = header('👨‍👩‍👧 가족 순위', '#/') + `
+      <main class="wrap"><p class="lead">이번 주(월~일)에 푼 문제 수로 순위를 정해요.</p>
+        ${rows.map((r, i) => `<div class="fam${r.p.id === S.current() ? ' me' : ''}"><span class="f-rank">${medal(i)}</span><span class="p-av">${r.p.avatar}</span>
+          <div class="f-info"><b>${esc(r.p.name)}</b><small>${r.p.grade}학년 · 공부한 날 ${r.w.days}일 · 🔥 ${r.st}일 연속</small></div><span class="f-score">${r.w.solved}<small>문제</small></span></div>`).join('')}
+        ${rows.length < 2 ? '<p class="empty">가족이 함께 쓰려면 ⚙️ 설정에서 프로필을 더 만들어 보세요.</p>' : ''}
+      </main>`;
+  }
+
+  // ======================================================================
+  // 단원 평가, 학기 총정리 (힌트 없이 한 번에 풀고 마지막에 채점)
+  // ======================================================================
+  function runExam(cfg) {
+    const ans = [];
+    let i = 0;
+    const list = cfg.list;
+    const draw = () => {
+      const p = list[i];
+      $app.innerHTML = header(cfg.title, cfg.back) + `
+        <main class="wrap">
+          <div class="progress">${list.map((_, k) => `<span class="dot ${k < i ? 'ok' : k === i ? 'now' : ''}"></span>`).join('')}</div>
+          <section class="card q-card" id="qcard">
+            <div class="q-head"><span class="q-num">${i + 1} / ${list.length}</span><span class="q-tag">${cfg.tag ? cfg.tag(p) : ''}</span>
+              <span class="q-tools"><button class="icon-btn" id="memo" title="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
+            <div class="q-text">${p.q}</div>${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}
+          </section>
+          <section class="card answer-card">${answerUI(p)}${p.type !== 'choice' && useKeypad() ? padHTML(p.type !== 'number') : ''}
+            <div class="row">${p.type === 'choice' ? '' : `<button class="btn primary" id="next">${i + 1 < list.length ? '다음 ▶' : '채점하기 🏁'}</button>`}</div>
+          </section><div id="fb"></div>
+        </main>`;
+      $('#speak').onclick = () => speakEl($('#qcard'));
+      $('#memo').onclick = () => MT.scratch.toggle();
+      const go = ok => { MT.fx.tick(); ans[i] = ok; MT.scratch.close(); i++; if (i < list.length) draw(); else finish(); };
+      if (p.type === 'choice') $app.querySelectorAll('.choice').forEach(b => (b.onclick = () => go(+b.dataset.k === p.answer)));
+      else {
+        const next = () => { const ok = judge(p); if (ok === null) { $('#fb').innerHTML = '<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요!</div></div>'; return; } go(ok); };
+        $('#next').onclick = next;
+        $app.querySelectorAll('.answer-card input').forEach((inp, k, all) => inp.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (k < all.length - 1 && !all[k + 1].value) all[k + 1].focus(); else next(); }));
+        if (useKeypad()) attachKeypad($app);
+        else { const f = $app.querySelector('.answer-card input'); if (f && matchMedia('(pointer: fine)').matches) f.focus(); }
+      }
+      window.scrollTo(0, 0);
+    };
+    const finish = () => {
+      list.forEach((p, k) => S.record(p.uid, ans[k], p));
+      const right = ans.filter(Boolean).length, score = Math.round((right / list.length) * 100);
+      S.recordExam(cfg.key, score);
+      if (score >= 90) setTimeout(MT.fx.celebrate, 200);
+      const msg = score >= 90 ? '최고예요! 🏆' : score >= 70 ? '잘했어요! 👏' : score >= 50 ? '조금만 더 연습해요 🙂' : '개념을 다시 보고 오면 더 잘할 수 있어요 🌱';
+      $app.innerHTML = header(cfg.title, cfg.back) + `
+        <main class="wrap">
+          <section class="card result"><div class="score">${score}<small>점</small></div><h2>${msg}</h2><p>${list.length}문제 중 <b>${right}</b>문제 정답 · 최고 ${S.data().exams[cfg.key].best}점</p>
+            ${right < list.length ? '<p class="note-saved">📝 틀린 문제는 오답노트에 저장했어요.</p>' : ''}
+            <div class="row wrap-row"><button class="btn primary" id="again">🔁 다시 보기</button><a class="btn ghost" href="${cfg.back}">돌아가기</a></div></section>
+          <h2 class="sec-title">채점 결과</h2>
+          ${list.map((p, k) => `<div class="exam-item ${ans[k] ? 'ok' : 'no'}"><div class="ei-head"><b>${ans[k] ? '⭕' : '❌'} ${k + 1}번</b>${cfg.tag ? `<small>${cfg.tag(p)}</small>` : ''}</div>
+            <div class="ei-q">${p.q}</div>${ans[k] ? '' : `<details><summary>풀이와 정답 보기</summary>${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div></details>`}</div>`).join('')}
+        </main>`;
+      $('#again').onclick = cfg.again;
+      checkBadges();
+    };
+    draw();
+  }
+  function viewUnitExam(id) {
+    const def = MT.units[id], inf = info(id);
+    if (!def || !inf) return viewHome();
+    const list = [0, 1, 1, 2, 2, 3, 3, 4, 4, 'C'].map(lv => { const p = lv === 'C' ? (MT.challenge[id] ? MT.challenge[id]() : def.problem(4)) : def.problem(lv); p.uid = id; return p; });
+    runExam({ title: `📋 ${inf.u.title} 단원 평가`, back: `#/unit/${id}`, key: id, list, again: () => viewUnitExam(id) });
+  }
+  function viewSemExam(code) {
+    const [gr, si] = code.split('-').map(Number), g = MT.curriculum.find(x => x.grade === gr), s = g && g.semesters[si];
+    if (!s) return viewHome();
+    const list = MT.shuffle(s.units.flatMap(u => [MT.R(1, 2), MT.R(2, 4)].map(lv => { const p = MT.units[u.id].problem(lv); p.uid = u.id; return p; })));
+    runExam({ title: `📋 ${gr}학년 ${s.name} 총정리`, back: `#/grade/${gr}`, key: `sem${code}`, list, tag: p => info(p.uid).u.title, again: () => viewSemExam(code) });
+  }
+
+  // ======================================================================
+  // 학습지 인쇄
+  // ======================================================================
+  function viewPrint() {
+    const me = S.me();
+    const st = { grade: (me && me.grade) || 2, unit: '', tier: 'normal', n: 10, sheet: null };
+    const draw = () => {
+      const g = MT.curriculum.find(x => x.grade === st.grade), units = g.semesters.flatMap(s => s.units.map(u => ({ ...u, sem: s.name })));
+      if (!units.some(u => u.id === st.unit)) st.unit = units[0].id;
+      $app.innerHTML = header('🖨️ 학습지 인쇄', '#/') + `
+        <main class="wrap">
+          <section class="card form no-print">
+            <label class="f-label">학년</label><div class="seg">${[2, 3, 4, 5, 6].map(x => `<button class="seg-btn${st.grade === x ? ' on' : ''}" data-g="${x}">${x}학년</button>`).join('')}</div>
+            <label class="f-label">단원</label><select id="punit" class="f-input">${units.map(u => `<option value="${u.id}"${u.id === st.unit ? ' selected' : ''}>${u.sem} · ${u.title}</option>`).join('')}</select>
+            <label class="f-label">난이도</label><div class="seg">${Object.entries(TIERS).map(([k, t]) => `<button class="seg-btn${st.tier === k ? ' on' : ''}" data-t="${k}">${t.icon} ${t.name}</button>`).join('')}</div>
+            <label class="f-label">문제 수</label><div class="seg">${[10, 20].map(x => `<button class="seg-btn${st.n === x ? ' on' : ''}" data-n="${x}">${x}문제</button>`).join('')}</div>
+            <div class="row"><button class="btn primary" id="make">📄 학습지 만들기</button>${st.sheet ? '<button class="btn" id="doPrint">🖨️ 인쇄하기</button>' : ''}</div>
+            ${st.sheet ? '<p class="caption">인쇄 창에서 “PDF로 저장”을 고르면 파일로 저장할 수 있어요.</p>' : ''}
+          </section>
+          ${st.sheet || ''}
+        </main>`;
+      $app.querySelectorAll('[data-g]').forEach(b => (b.onclick = () => { st.grade = +b.dataset.g; st.sheet = null; draw(); }));
+      $app.querySelectorAll('[data-t]').forEach(b => (b.onclick = () => { st.tier = b.dataset.t; draw(); }));
+      $app.querySelectorAll('[data-n]').forEach(b => (b.onclick = () => { st.n = +b.dataset.n; draw(); }));
+      $('#punit').onchange = e => { st.unit = e.target.value; };
+      $('#make').onclick = () => { st.sheet = makeSheet(st); draw(); };
+      const pr = $('#doPrint');
+      if (pr) pr.onclick = () => window.print();
+    };
+    draw();
+  }
+  function makeSheet(st) {
+    const def = MT.units[st.unit], inf = info(st.unit), t = TIERS[st.tier];
+    const list = Array.from({ length: st.n }, (_, i) => {
+      const lv = t.lv[i % t.lv.length];
+      return lv === 'C' ? (MT.challenge[st.unit] ? MT.challenge[st.unit]() : def.problem(4)) : def.problem(lv);
+    });
+    const blank = p => (p.type === 'choice' ? `<div class="ws-choices">${p.choices.map((c, k) => `<span>${'①②③④'[k]} ${c}</span>`).join('')}</div>` : `<div class="ws-ans">답: ____________ ${p.unit || (p.fields ? p.fields.join(' ') : '')}</div>`);
+    return `<section class="print-sheet">
+      <div class="ws-head"><h2>${inf.g.grade}학년 ${inf.u.title} · ${t.name}</h2><span>이름: __________ &nbsp; 날짜: ____ 월 ____ 일 &nbsp; 점수: ______</span></div>
+      ${list.map((p, i) => `<div class="ws-item"><b class="ws-no">${i + 1}.</b><div class="ws-body"><div class="q-text">${p.q}</div>${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}${blank(p)}</div></div>`).join('')}
+      <div class="ws-key"><h2>정답</h2><ol>${list.map(p => `<li>${answerText(p)}</li>`).join('')}</ol></div>
+    </section>`;
   }
 
   // ======================================================================
@@ -665,6 +924,7 @@
       case 'unit':
         if (h[2] === 'learn') return viewLearn(h[1], +(h[3] || 0));
         if (h[2] === 'practice') return viewPractice(h[1], h[3] || 'normal');
+        if (h[2] === 'exam') return viewUnitExam(h[1]);
         return viewUnit(h[1]);
       case 'today': return viewToday();
       case 'wrong': return viewWrong();
@@ -674,6 +934,10 @@
       case 'settings': return viewSettings();
       case 'profiles': return viewProfiles();
       case 'profile': return viewProfileForm(h[1] === 'edit' ? h[2] : null);
+      case 'goal': return viewGoal();
+      case 'family': return viewFamily();
+      case 'print': return viewPrint();
+      case 'exam': return viewSemExam(h[1] || '');
       default: return viewHome();
     }
   }
