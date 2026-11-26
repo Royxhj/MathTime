@@ -121,3 +121,45 @@ MT.mulCols = (a, m) => {
   }
   return { lines, top };
 };
+
+// 나눗셈 세로셈 (정수). 몫, 빼는 수, 나머지를 한 자리씩 보여 준다
+MT.longDiv = (a, b) => {
+  // a는 '36.9'처럼 소수점이 있는 문자열도 된다. 몫에도 같은 자리에 소수점을 찍는다
+  const str = String(a), point = str.includes('.') ? str.indexOf('.') : -1;
+  const A = str.replace('.', '').split('').map(Number), n = A.length;
+  const qd = Array(n).fill(''), rows = [];
+  let cur = 0, started = false, first = -1;
+  for (let i = 0; i < n; i++) {
+    cur = cur * 10 + A[i];
+    if (!started && cur < b && i < n - 1) continue;
+    if (!started) first = i;
+    started = true;
+    const q = Math.floor(cur / b);
+    qd[i] = q;
+    if (rows.length) rows.push({ val: cur, end: i, cls: '' });
+    rows.push({ val: q * b, end: i, cls: 'sub' });
+    cur -= q * b;
+    if (i === n - 1) rows.push({ val: cur, end: i, cls: 'rem' });
+  }
+  if (point > 0) for (let k = point - 1; k < first; k++) if (qd[k] === '') qd[k] = 0;
+  const dot = k => (point > 0 && k === point - 1 ? '<span class="dp">.</span>' : '');
+  const cells = (val, end) => {
+    const s = String(val), arr = Array(n).fill('');
+    for (let k = 0; k < s.length; k++) arr[end - (s.length - 1 - k)] = s[k];
+    return arr;
+  };
+  const tr = (first, arr, cls = '') => `<tr class="${cls}"><td class="dv">${first}</td>${arr.map((c, k) => `<td class="${cls === 'sub' && c !== '' ? 'u' : ''}">${c}</td>`).join('')}</tr>`;
+  return `<table class="ldiv">
+    <tr class="q"><td class="dv"></td>${qd.map((c, k) => `<td>${c}${c !== '' ? dot(k) : ''}</td>`).join('')}</tr>
+    <tr><td class="dv">${b}</td>${A.map((d, k) => `<td class="${k === 0 ? 'br' : 'bt'}">${d}${dot(k)}</td>`).join('')}</tr>
+    ${rows.map(r => tr('', cells(r.val, r.end), r.cls)).join('')}
+  </table>`;
+};
+// 계산 순서 사다리: 줄마다 = 로 이어 쓴다
+MT.chain = lines => `<div class="chain">${lines.map((l, i) => `<div>${i ? '<span class="eq">=</span> ' : ''}${l}</div>`).join('')}</div>`;
+// 틀린 예 / 바른 예
+MT.compare = (bad, good) => `<div class="compare"><div class="bad"><b>❌ 이렇게 하면 안 돼요</b>${bad}</div><div class="good"><b>⭕ 이렇게 해요</b>${good}</div></div>`;
+// 예제 풀이 상자
+MT.example = (q, steps) => `<div class="example"><div class="ex-q">📝 ${q}</div><ol class="steps">${steps.map(s => `<li>${s}</li>`).join('')}</ol></div>`;
+// 개념 슬라이드를 새로 정한다 (js/lessons/*.js)
+MT.lesson = (id, learn) => { if (!MT.units[id]) throw new Error('unknown unit ' + id); MT.units[id].learn = learn; };

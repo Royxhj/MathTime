@@ -34,14 +34,15 @@ js/core.js            공통 도우미(분수 표시, 조사 처리, 세로셈)
 js/draw.js            그림(SVG) 그리기: 수 모형, 분수 막대, 수직선, 각도 등
 js/draw2.js           그림 2: 시계, 자, 그래프, 입체도형, 쌓기나무 등
 js/curriculum.js      학년별 단원 목록
-js/units/g2~g6.js     단원별 개념 설명과 문제 (g2b~g6b.js 포함)
+js/units/g2~g6.js     단원별 문제 만들기 (g2b~g6b.js 포함, 처음 10단원은 개념 설명도 함께)
+js/lessons/g2~g6.js   나머지 50단원의 개념 설명 (그림, 예제, 자주 하는 실수)
 js/app.js             화면 전환, 문제 풀이, 설치 버튼
 icons/                앱 아이콘 (tools/make_icons.py 로 다시 만들 수 있음)
 ```
 
 ## 단원 추가하기
 
-1. `js/units/gN.js`에 `MT.unit('아이디', { intro, learn: [...], problem(lvl) { ... } })` 추가
+1. `js/units/gN.js`에 `MT.unit('아이디', { intro, problem(lvl) { ... } })` 추가, `js/lessons/gN.js`에 `MT.lesson('아이디', [...])`로 개념 설명 추가
 2. `js/curriculum.js`에서 해당 단원에 `id: '아이디'` 추가
 3. 새 파일을 만들었다면 `index.html`과 `sw.js`의 파일 목록에 추가
 

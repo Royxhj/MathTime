@@ -22,6 +22,13 @@ Object.assign(MT.D, (() => {
     s += D.line(c, c, c + 46 * Math.cos(ah), c + 46 * Math.sin(ah), { sw: 8, color: C.ink });
     s += D.line(c, c, c + 72 * Math.cos(am), c + 72 * Math.sin(am), { sw: 4, color: C.red });
     s += `<circle cx="${c}" cy="${c}" r="6" fill="${C.ink}"/>`;
+    if (o.minutes) {
+      for (let k = 0; k < 12; k++) {
+        const a = rad(k * 30 - 90);
+        s += D.text(c + (R + 16) * Math.cos(a), c + (R + 16) * Math.sin(a), k * 5, { size: 12, color: C.red });
+      }
+      return D.svg(240, 240, `<g transform="translate(20,20)">${s}</g>`, o.maxW || 230);
+    }
     return D.svg(200, 200, s, o.maxW || 190);
   }
 
