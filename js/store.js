@@ -3,7 +3,7 @@ MT.store = (() => {
   const KEY = 'mathtime-v2';
   const OLD_KEY = 'mathtime-progress-v1';
   const WRONG_MAX = 60;
-  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {} });
+  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, xp: 0, level: 1, wear: '' } });
 
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -66,7 +66,7 @@ MT.store = (() => {
     if (firstTry) s.correct++;
     const day = (d.days[t] = d.days[t] || { solved: 0, correct: 0 });
     day.solved++;
-    if (firstTry) day.correct++;
+    if (firstTry) { day.correct++; d.pet.food++; }
     if (!firstTry && p && !p.fromWrong) addWrong(uid, p);
     save();
   }
@@ -94,6 +94,7 @@ MT.store = (() => {
     const day = (d.days[t] = d.days[t] || { solved: 0, correct: 0 });
     day.solved += solved;
     day.correct += correct;
+    d.pet.food += Math.floor(correct / 5);
     const best = d.drills[id] || 0;
     if (correct > best) d.drills[id] = correct;
     save();
@@ -103,6 +104,7 @@ MT.store = (() => {
   function recordExam(key, score) {
     const d = data(), e = (d.exams[key] = d.exams[key] || { best: 0, last: 0, n: 0 });
     e.last = score; e.n++; if (score > e.best) e.best = score;
+    d.pet.food += Math.floor(score / 20);
     save();
   }
   // 이번 주 목표를 이루었는지 확인 (처음 이룬 순간 true)
@@ -119,13 +121,46 @@ MT.store = (() => {
     db = { profiles: x.profiles, current: x.current || (x.profiles[0] && x.profiles[0].id) || null, data: x.data, settings: { theme: 'light', font: 'm', ...(x.settings || {}) } };
     save();
   }
+  // 다른 기기의 백업을 지금 기록에 합친다 (같은 이름·학년이면 같은 사람으로 본다). 여러 번 합쳐도 결과가 같다
+  function mergeAll(obj) {
+    const x = obj && obj.app === 'MathTime' ? obj.db : obj;
+    if (!x || !Array.isArray(x.profiles) || typeof x.data !== 'object') throw new Error('수학 시간 백업 파일이 아니에요.');
+    const maxObj = (a, b) => { for (const k in b) a[k] = Math.max(a[k] || 0, b[k] || 0); };
+    let added = 0, merged = 0;
+    for (const p of x.profiles) {
+      const src = x.data[p.id];
+      if (!src) continue;
+      let mine = db.profiles.find(q => q.id === p.id) || db.profiles.find(q => q.name === p.name && q.grade === p.grade);
+      if (!mine) { db.profiles.push({ ...p }); db.data[p.id] = JSON.parse(JSON.stringify(src)); added++; continue; }
+      merged++;
+      const d = (db.data[mine.id] = db.data[mine.id] || blank());
+      for (const k of Object.keys(blank())) if (d[k] == null) d[k] = blank()[k];
+      maxObj(d.stars, src.stars || {});
+      maxObj(d.drills, src.drills || {});
+      for (const [id, s] of Object.entries(src.stats || {})) { const t = (d.stats[id] = d.stats[id] || { solved: 0, correct: 0 }); t.solved = Math.max(t.solved, s.solved); t.correct = Math.max(t.correct, s.correct); }
+      for (const [k, s] of Object.entries(src.days || {})) { const t = (d.days[k] = d.days[k] || { solved: 0, correct: 0 }); t.solved = Math.max(t.solved, s.solved); t.correct = Math.max(t.correct, s.correct); }
+      for (const [id, e] of Object.entries(src.exams || {})) { const t = (d.exams[id] = d.exams[id] || { best: 0, last: 0, n: 0 }); t.best = Math.max(t.best, e.best); t.n = Math.max(t.n, e.n); }
+      Object.assign(d.badges, { ...(src.badges || {}), ...d.badges });
+      Object.assign(d.todayDone, src.todayDone || {});
+      Object.assign(d.goalsMet, src.goalsMet || {});
+      for (const w of src.wrong || []) if (!d.wrong.some(v => v.id === w.id || (v.uid === w.uid && v.p.q === w.p.q))) d.wrong.push(w);
+      d.graduated = Math.max(d.graduated, src.graduated || 0);
+      if (src.pet && (src.pet.level > d.pet.level || (src.pet.level === d.pet.level && src.pet.xp > d.pet.xp))) d.pet = { ...src.pet };
+    }
+    save();
+    return { added, merged };
+  }
+  // 문제 신고 (프로필과 상관없이 모은다)
+  const reports = () => (db.reports = db.reports || []);
+  function addReport(r) { reports().push({ ...r, at: new Date().toISOString() }); if (db.reports.length > 100) db.reports.shift(); save(); }
   function setStars(key, s) {
     const d = data();
     if (!(d.stars[key] >= s)) { d.stars[key] = s; save(); }
   }
 
   return {
-    dayKey, addDays, save, data, me, streak, week, record, recordDrill, recordExam, checkGoal, reviewWrong, setStars, exportAll, importAll,
+    dayKey, addDays, save, data, me, streak, week, record, recordDrill, recordExam, checkGoal, reviewWrong, setStars, exportAll, importAll, mergeAll, reports, addReport,
+    clearReports() { db.reports = []; save(); },
     profiles: () => db.profiles,
     current: () => db.current,
     setCurrent(id) { db.current = id; save(); },

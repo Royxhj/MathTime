@@ -134,8 +134,9 @@
       <main class="wrap">
         <section class="hello">
           <a class="hello-av" href="#/profiles" aria-label="프로필 바꾸기">${me.avatar}</a>
-          <div><h1>안녕, ${esc(me.name)}!</h1>
+          <div class="hello-text"><h1>안녕, ${esc(me.name)}!</h1>
             <p>${streak ? `🔥 <b>${streak}일</b> 연속 공부 중` : '오늘 첫 문제를 풀어 볼까요?'} · 오늘 푼 문제 <b>${today.solved}</b>개</p></div>
+          ${MT.petChip()}
         </section>
         <div id="installBox"></div>
         ${recoCard()}
@@ -153,6 +154,8 @@
         <nav class="foot-menu">
           <a href="#/badges">🏅<span>배지 ${badgeN}/${MT.badges.LIST.length}</span></a>
           <a href="#/report">📊<span>학습 리포트</span></a>
+          <a href="#/pet">🐣<span>내 캐릭터</span></a>
+          <a href="#/battle">⚔️<span>둘이서 대결</span></a>
           <a href="#/family">👨‍👩‍👧<span>가족 순위</span></a>
           <a href="#/print">🖨️<span>학습지 인쇄</span></a>
           <a href="#/profiles">👤<span>프로필 바꾸기</span></a>
@@ -220,7 +223,7 @@
       <main class="wrap">
         <div class="progress">${Array.from({ length: n }, (_, k) => `<a href="#/unit/${id}/learn/${k}" class="dot ${k < i ? 'ok' : k === i ? 'now' : ''}" aria-label="${k + 1}장"></a>`).join('')}</div>
         <article class="card slide" id="slide">
-          <div class="q-head"><span class="q-num">${i + 1} / ${n}</span><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></div>
+          <div class="q-head"><span class="q-num">${i + 1} / ${n}</span><span class="q-tools"><button class="icon-btn" id="flag" title="설명이 이상해요">🚩</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
           <h2>${slide.title}</h2>
           ${body}
         </article>
@@ -230,6 +233,7 @@
         </div>
       </main>`;
     $('#speak').onclick = () => speakEl($('#slide'));
+    $('#flag').onclick = () => MT.extra.flagSlide(id, i, slide.title);
     MT.mountWidgets($('#slide'));
     window.scrollTo(0, 0);
   }
@@ -374,7 +378,7 @@
           }).join('')}</div>
           <section class="card q-card" id="qcard">
             <div class="q-head"><span class="q-num">문제 ${st.i + 1}</span>${cfg.tag ? `<span class="q-tag">${cfg.tag(p)}</span>` : ''}
-              <span class="q-tools"><button class="icon-btn" id="memo" title="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
+              <span class="q-tools"><button class="icon-btn" id="flag" title="이 문제 이상해요">🚩</button><button class="icon-btn" id="memo" title="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
             <div class="q-text">${p.q}</div>
             ${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}
           </section>
@@ -390,6 +394,7 @@
         </main>`;
       $('#speak').onclick = () => speakEl($('#qcard'));
       $('#memo').onclick = () => MT.scratch.toggle();
+      $('#flag').onclick = () => MT.extra.flagProblem(p);
       $('#hintBtn').onclick = () => { if (!st.done) fb(`<div class="fb hintbox"><div class="fb-title">💡 힌트</div><div class="hint">${p.hint}</div></div>`); };
       if (p.type === 'choice') {
         $app.querySelectorAll('.choice').forEach(b => (b.onclick = () => result(+b.dataset.k === p.answer, b)));
@@ -641,10 +646,25 @@
           <label class="f-label">답 쓰는 숫자판</label>
           <div class="seg">${[['auto', '자동 (휴대폰·태블릿)'], ['on', '항상'], ['off', '쓰지 않기']].map(([k, l]) => `<button class="seg-btn${(st.keypad || 'auto') === k ? ' on' : ''}" data-pad="${k}">${l}</button>`).join('')}</div>
         </section>
+        <section class="card form">
+          <label class="f-label">⏰ 쉬는 시간 알림</label>
+          <div class="seg">${[[0, '끄기'], [20, '20분'], [30, '30분'], [40, '40분']].map(([k, l]) => `<button class="seg-btn${+(st.breakMin || 0) === k ? ' on' : ''}" data-brk="${k}">${l}</button>`).join('')}</div>
+          <p class="caption">문제를 풀거나 설명을 보는 시간이 정한 만큼 지나면 잠깐 쉬자고 알려 줘요.</p>
+          <label class="f-label">🔒 부모님 잠금</label>
+          <p class="caption">비밀번호를 정하면 설정, 학습 리포트, 프로필 고치기를 열 때 비밀번호가 필요해요.</p>
+          <div class="row wrap-row"><button class="btn" id="pinSet">${MT.extra.hasPin() ? '비밀번호 바꾸기' : '비밀번호 정하기'}</button>${MT.extra.hasPin() ? '<button class="btn ghost" id="pinOff">잠금 끄기</button>' : ''}</div>
+        </section>
+        <h2 class="sec-title">🚩 신고된 문제 (${S.reports().length})</h2>
+        <section class="card">
+          ${S.reports().length ? `<pre class="reports">${esc(MT.extra.reportsText())}</pre>
+            <div class="row wrap-row"><button class="btn" id="repCopy">📋 내용 복사하기</button><button class="btn ghost" id="repClear">모두 지우기</button></div>
+            <p class="caption">복사해서 보내 주시면 문제를 고칠 수 있어요.</p>` : '<p class="empty">아직 신고된 문제가 없어요.</p>'}
+        </section>
         <h2 class="sec-title">💾 기록 백업</h2>
         <section class="card">
           <p>학습 기록은 이 기기의 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 파일로 저장해 두세요.</p>
-          <div class="row wrap-row"><button class="btn primary" id="exportBtn">📤 기록을 파일로 저장</button><button class="btn" id="importBtn">📥 파일에서 불러오기</button></div>
+          <div class="row wrap-row"><button class="btn primary" id="exportBtn">📤 기록을 파일로 저장</button><button class="btn" id="importBtn">📥 파일에서 불러오기</button><button class="btn" id="mergeBtn">🔗 다른 기기 기록 합치기</button></div>
+          <p class="caption"><b>불러오기</b>: 지금 기록을 파일 기록으로 바꿔요. <b>합치기</b>: 다른 기기에서 저장한 파일을 지금 기록에 더해요. 이름과 학년이 같으면 같은 사람으로 합쳐요.</p>
           <input type="file" id="importFile" accept=".json,application/json" hidden>
           <p class="f-err" id="bkMsg"></p>
         </section>
@@ -669,12 +689,28 @@
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       $('#bkMsg').textContent = '✅ 파일로 저장했어요. 다운로드 폴더를 확인해 보세요.';
     };
-    $('#importBtn').onclick = () => $('#importFile').click();
+    let mode = 'replace';
+    $('#importBtn').onclick = () => { mode = 'replace'; $('#importFile').click(); };
+    $('#mergeBtn').onclick = () => { mode = 'merge'; $('#importFile').click(); };
+    $app.querySelectorAll('[data-brk]').forEach(b => (b.onclick = () => { S.setSetting('breakMin', +b.dataset.brk); viewSettings(); }));
+    $('#pinSet').onclick = () => MT.extra.setPin();
+    const po = $('#pinOff');
+    if (po) po.onclick = () => { if (confirm('부모님 잠금을 끌까요?')) { S.setSetting('pin', ''); viewSettings(); } };
+    const rc = $('#repCopy');
+    if (rc) rc.onclick = async () => { try { await navigator.clipboard.writeText(MT.extra.reportsText()); toast('📋 복사했어요!'); } catch { toast('복사하지 못했어요. 글자를 길게 눌러 직접 복사해 주세요.'); } };
+    const rcl = $('#repClear');
+    if (rcl) rcl.onclick = () => { if (confirm('신고된 문제를 모두 지울까요?')) { S.clearReports(); viewSettings(); } };
     $('#importFile').onchange = async e => {
       const file = e.target.files[0];
       if (!file) return;
       try {
         const obj = JSON.parse(await file.text());
+        if (mode === 'merge') {
+          const r = S.mergeAll(obj);
+          toast(`🔗 합쳤어요! 합친 사람 ${r.merged}명, 새로 온 사람 ${r.added}명`);
+          e.target.value = '';
+          return viewSettings();
+        }
         if (!confirm('지금 이 기기의 기록을 파일의 기록으로 바꿀까요? 지금 기록은 사라져요.')) return;
         S.importAll(obj);
         applySettings();
@@ -776,7 +812,7 @@
           <div class="progress">${list.map((_, k) => `<span class="dot ${k < i ? 'ok' : k === i ? 'now' : ''}"></span>`).join('')}</div>
           <section class="card q-card" id="qcard">
             <div class="q-head"><span class="q-num">${i + 1} / ${list.length}</span><span class="q-tag">${cfg.tag ? cfg.tag(p) : ''}</span>
-              <span class="q-tools"><button class="icon-btn" id="memo" title="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
+              <span class="q-tools"><button class="icon-btn" id="flag" title="이 문제 이상해요">🚩</button><button class="icon-btn" id="memo" title="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
             <div class="q-text">${p.q}</div>${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}
           </section>
           <section class="card answer-card">${answerUI(p)}${p.type !== 'choice' && useKeypad() ? padHTML(p.type !== 'number') : ''}
@@ -785,6 +821,7 @@
         </main>`;
       $('#speak').onclick = () => speakEl($('#qcard'));
       $('#memo').onclick = () => MT.scratch.toggle();
+      $('#flag').onclick = () => MT.extra.flagProblem(p);
       const go = ok => { MT.fx.tick(); ans[i] = ok; MT.scratch.close(); i++; if (i < list.length) draw(); else finish(); };
       if (p.type === 'choice') $app.querySelectorAll('.choice').forEach(b => (b.onclick = () => go(+b.dataset.k === p.answer)));
       else {
@@ -919,6 +956,8 @@
     MT.scratch.close();
     const h = location.hash.replace(/^#\/?/, '').split('/');
     if (!S.me() && h[0] !== 'profile') return viewProfileForm();
+    if (MT.extra.guard(h)) return;
+    if (MT.routes[h[0]]) return MT.routes[h[0]](h);
     switch (h[0]) {
       case 'grade': return viewGrade(+h[1]);
       case 'unit':
@@ -941,6 +980,7 @@
       default: return viewHome();
     }
   }
+  MT.ui = { app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
   applySettings();
   window.addEventListener('hashchange', route);
   route();
