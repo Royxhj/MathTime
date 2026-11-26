@@ -214,3 +214,19 @@ table.times { border-collapse: collapse; margin: 10px auto; font-size: 15px; }
 table.times td, table.times th { border: 1px solid #e9ecef; width: 34px; height: 30px; text-align: center; }
 table.times th { background: #fff4e6; }
 table.times td.on { background: #ffe066; font-weight: 800; }
+
+.ans-note { font-size: 14px; color: var(--sub); margin-top: 6px; }
+.choice .pic { max-width: 150px !important; margin: 0 auto; }
+.choice .frac { font-size: 22px; }
+
+/* 그림그래프, ○ 그래프, 표 */
+table.pgraph, table.dtable { border-collapse: collapse; margin: 12px auto; font-size: 17px; background: #fff; }
+table.pgraph th, table.pgraph td, table.dtable th, table.dtable td { border: 2px solid #e9ecef; padding: 6px 12px; text-align: center; }
+table.pgraph th, table.dtable th { background: #fff4e6; }
+table.pgraph td { text-align: left; }
+.pg-big { font-size: 30px; }
+.pg-small { font-size: 17px; }
+.legend { text-align: center; font-size: 15px; color: var(--sub); }
+table.ograph td { width: 46px; height: 34px; font-size: 22px; color: var(--primary-d); }
+table.place td { font-size: 28px; font-weight: 800; min-width: 54px; }
+table.place th { font-size: 15px; }

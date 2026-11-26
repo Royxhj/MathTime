@@ -147,6 +147,11 @@
     if (p.answerText) return p.answerText;
     if (p.type === 'fraction') return MT.f(p.answer[0], p.answer[1]);
     if (p.type === 'choice') return p.choices[p.answer];
+    if (p.type === 'multi') return p.answer.map((v, k) => `${MT.fmt(v)}${p.fields[k]}`).join(' ');
+    if (p.type === 'mixed') {
+      const [w, n, d] = p.answer;
+      return `${w || ''}${n ? MT.f(n, d) : ''}${p.unit ? ' ' + p.unit : ''}`;
+    }
     return `${MT.fmt(p.answer)}${p.unit ? ' ' + p.unit : ''}`;
   }
   function answerUI(p) {
@@ -158,6 +163,17 @@
       return `<div class="ans-row"><span class="ans-label">답</span>
         <div class="frac-in"><input id="an" class="ans small" inputmode="numeric" autocomplete="off" placeholder="분자" aria-label="분자">
         <div class="bar"></div><input id="ad" class="ans small" inputmode="numeric" autocomplete="off" placeholder="분모" aria-label="분모"></div>${unit}</div>`;
+    }
+    if (p.type === 'multi') {
+      return `<div class="ans-row"><span class="ans-label">답</span>${p.fields.map((fl, k) =>
+        `<input id="f${k}" class="ans small" inputmode="decimal" autocomplete="off" placeholder="?" aria-label="${fl}"><span class="unit">${fl}</span>`).join('')}</div>`;
+    }
+    if (p.type === 'mixed') {
+      return `<div class="ans-row"><span class="ans-label">답</span>
+        <input id="aw" class="ans small" inputmode="numeric" autocomplete="off" placeholder="자연수" aria-label="자연수 부분">
+        <div class="frac-in"><input id="an" class="ans small" inputmode="numeric" autocomplete="off" placeholder="분자" aria-label="분자">
+        <div class="bar"></div><input id="ad" class="ans small" inputmode="numeric" autocomplete="off" placeholder="분모" aria-label="분모"></div>${unit}</div>
+        <div class="ans-note">자연수 부분이 없으면 비워 두세요.</div>`;
     }
     return `<div class="ans-row"><span class="ans-label">답</span><input id="ans" class="ans" inputmode="decimal" autocomplete="off" placeholder="?" aria-label="답">${unit}</div>`;
   }
@@ -184,7 +200,25 @@
         const n = parseInt($('#an').value, 10), d = parseInt($('#ad').value, 10);
         if (isNaN(n) || isNaN(d)) return null;
         if (d === 0) return false;
+        if (p.lowest && MT.gcd(Math.abs(n), d) !== 1) return false;
+        if (p.exact) return n === p.answer[0] && d === p.answer[1];
         return n * p.answer[1] === p.answer[0] * d;
+      }
+      if (p.type === 'mixed') {
+        const wv = $('#aw').value.trim(), nv = $('#an').value.trim(), dv = $('#ad').value.trim();
+        if (!wv && !nv) return null;
+        const w = wv ? parseInt(wv, 10) : 0, n = nv ? parseInt(nv, 10) : 0, d = dv ? parseInt(dv, 10) : 1;
+        if ([w, n, d].some(isNaN) || d === 0) return false;
+        if (nv && !dv) return null;
+        const [aw, an, ad] = p.answer;
+        if ((p.proper || p.lowest) && n >= d) return false;
+        if (p.lowest && n && MT.gcd(n, d) !== 1) return false;
+        return (w * d + n) * ad === (aw * ad + an) * d;
+      }
+      if (p.type === 'multi') {
+        const vals = p.fields.map((_, k) => $(`#f${k}`).value.replace(/[,\s]/g, ''));
+        if (vals.some(v => v === '')) return null;
+        return vals.every((v, k) => Math.abs(Number(v) - p.answer[k]) < 1e-6);
       }
       const v = $('#ans').value.replace(/[,\s원]/g, '');
       if (!v) return null;
