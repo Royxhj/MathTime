@@ -180,8 +180,8 @@
         <main class="wrap">
           <section class="card q-card"><div class="q-head"><span class="q-num">${round + 1} / ${ROUNDS}</span><span class="q-tag">${U().unitName(p.uid)}</span></div>
             <div class="q-text">${p.q}</div>${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}</section>
-          <section class="card answer-card">${U().answerUI(p)}${p.type !== 'choice' && U().useKeypad() ? U().padHTML(p.type !== 'number') : ''}
-            <div class="row">${p.type === 'choice' ? '' : '<button class="btn primary" id="bdone">이걸로 할래요 ✔</button>'}</div></section>
+          <section class="card answer-card">${U().answerUI(p)}${p.type !== 'choice' && U().useKeypad() ? U().padHTML(p, { hint: false, ok: '이걸로 ✔' })
+            : `<div class="row">${p.type === 'choice' ? '' : '<button class="btn primary" id="bdone">이걸로 할래요 ✔</button>'}</div>`}</section>
           <div id="fb"></div>
         </main>`;
       const done = ok => {
@@ -191,8 +191,9 @@
       };
       if (p.type === 'choice') U().app.querySelectorAll('.choice').forEach(b => (b.onclick = () => done(+b.dataset.k === p.answer)));
       else {
-        $('#bdone').onclick = () => { const ok = U().judge(p); if (ok === null) { $('#fb').innerHTML = '<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요!</div></div>'; return; } done(ok); };
-        if (U().useKeypad()) U().attachKeypad(U().app);
+        const submit = () => { const ok = U().judge(p); if (ok === null) { $('#fb').innerHTML = '<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요!</div></div>'; return; } done(ok); };
+        if ($('#bdone')) $('#bdone').onclick = submit;
+        if (U().useKeypad()) U().attachKeypad(U().app, { onOk: submit });
       }
       window.scrollTo(0, 0);
     };

@@ -36,7 +36,7 @@
     return D.svg(330, 90, s);
   };
   const NAMES = ['선분', '반직선', '직선'];
-  const rightTri = () => { const a = R(2, 4), b = R(2, 4); return D.shape([[0, 0], [0, b], [a, b]], { w: 150, h: 130, m: 24, extra: Q => D.rect(Q[1][0], Q[1][1] - 12, 12, 12, { sw: 2, stroke: C.red }) }); };
+  const rightTri = (mark = true) => { const a = R(2, 4), b = R(2, 4); return D.shape([[0, 0], [0, b], [a, b]], { w: 150, h: 130, m: 24, extra: Q => (mark ? D.rect(Q[1][0], Q[1][1] - 12, 12, 12, { sw: 2, stroke: C.red }) : '') }); };
   const OTHER = [[[1.5, 0], [0, 2.4], [3, 2.4]], [[3.8, 0], [0, 2.4], [2.4, 2.4]], [[0.8, 0], [0, 2.4], [3.4, 2.4]]];
   const otherTri = k => D.shape(OTHER[k - 1], { w: 150, h: 130, m: 24 });
   MT.unit('g3-plane', {
@@ -52,7 +52,7 @@
       }
       if (lvl === 2) {
         const opts = MT.shuffle([0, 1, 2, 3]), ansK = opts.indexOf(0);
-        return { q: '<b>직각삼각형</b>을 골라 보세요.', type: 'choice', choices: opts.map(k => (k === 0 ? rightTri() : otherTri(k))), answer: ansK,
+        return { q: '<b>직각삼각형</b>을 골라 보세요.', type: 'choice', choices: opts.map(k => (k === 0 ? rightTri(false) : otherTri(k))), answer: ansK,
           hint: '삼각자의 직각 모서리를 대어 봐요. 직각(┗)이 있는 삼각형을 찾아요.', steps: ['한 각이 직각인 삼각형이 직각삼각형이에요.', `${rightTri()} 빨간 표시가 직각이에요.`] };
       }
       if (lvl === 3) {

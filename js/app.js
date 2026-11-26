@@ -134,19 +134,19 @@
       <main class="wrap">
         <section class="hello">
           <a class="hello-av" href="#/profiles" aria-label="프로필 바꾸기">${me.avatar}</a>
-          <div class="hello-text"><h1>안녕, ${esc(me.name)}!</h1>
-            <p>${streak ? `🔥 <b>${streak}일</b> 연속 공부 중` : '오늘 첫 문제를 풀어 볼까요?'} · 오늘 푼 문제 <b>${today.solved}</b>개</p></div>
+          <div class="hello-text"><h1>안녕, <span class="nm">${esc(me.name)}</span>!</h1>
+            <p>${streak ? `🔥 <b>${streak}일</b> 연속` : '오늘 첫 문제를 풀어 볼까요?'} · 오늘 <b>${today.solved}</b>문제</p></div>
           ${MT.petChip()}
         </section>
         <div id="installBox"></div>
-        ${recoCard()}
-        ${goalCard()}
         <nav class="big-menu">
           <a class="bm today${doneToday ? ' done' : ''}" href="#/today"><span>☀️</span><b>오늘의 학습</b><small>${doneToday ? '오늘 완료! ✅ 한 번 더 해도 돼요' : `${TODAY_N}문제 · 약 5분`}</small></a>
           <a class="bm wrong" href="#/wrong"><span>📝</span><b>오답노트</b><small>${d.wrong.length ? `다시 풀 문제 ${d.wrong.length}개` : '틀린 문제가 없어요'}</small></a>
           <a class="bm mine" href="#/grade/${me.grade}" style="--c:${g ? g.color : '#ff8787'}"><span>${g ? g.icon : '📚'}</span><b>${me.grade}학년 공부하기</b><small>개념 배우기 · 문제 풀기</small></a>
           <a class="bm drill" href="#/drill"><span>⚡</span><b>계산 연습</b><small>1분 동안 빠르게!</small></a>
         </nav>
+        ${recoCard()}
+        ${goalCard()}
         <h2 class="sec-title">다른 학년</h2>
         <nav class="grades small">
           ${MT.curriculum.map(x => `<a class="grade-btn" href="#/grade/${x.grade}" style="--c:${x.color}"><span class="g-icon">${x.icon}</span><span class="g-name">${x.grade}학년</span></a>`).join('')}
@@ -223,11 +223,12 @@
       <main class="wrap">
         <div class="progress">${Array.from({ length: n }, (_, k) => `<a href="#/unit/${id}/learn/${k}" class="dot ${k < i ? 'ok' : k === i ? 'now' : ''}" aria-label="${k + 1}장"></a>`).join('')}</div>
         <article class="card slide" id="slide">
-          <div class="q-head"><span class="q-num">${i + 1} / ${n}</span><span class="q-tools"><button class="icon-btn" id="flag" title="설명이 이상해요">🚩</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
+          <div class="q-head"><span class="q-num">${i + 1} / ${n}</span><span class="q-tools"><button class="icon-btn" id="speak" title="읽어 주기" aria-label="읽어 주기">🔊</button></span></div>
           <h2>${slide.title}</h2>
           ${body}
+          <div class="flag-row"><button class="flag-link" id="flag">🚩 설명이 이상해요</button></div>
         </article>
-        <div class="row nav-row">
+        <div class="row nav-row sticky-nav">
           ${i > 0 ? `<a class="btn ghost" href="#/unit/${id}/learn/${i - 1}">◀ 이전</a>` : '<span></span>'}
           ${i < n - 1 ? `<a class="btn primary" href="#/unit/${id}/learn/${i + 1}">다음 ▶</a>` : `<a class="btn primary" href="#/unit/${id}">✏️ 문제 풀러 가기</a>`}
         </div>
@@ -262,19 +263,37 @@
 
   // ---------- 화면 숫자판 (휴대폰 키보드 대신) ----------
   const useKeypad = () => { const k = S.settings().keypad || 'auto'; return k === 'on' || (k === 'auto' && matchMedia('(pointer: coarse)').matches); };
-  const padHTML = multi => `<div class="keypad qpad no-read">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'].map(k => `<button class="key" data-pk="${k}">${k}</button>`).join('')}${multi ? '<button class="key next" data-pk="next">다음 칸 ▶</button>' : ''}</div>`;
-  function attachKeypad(root) {
+  // 소수로 답할 수 있는 단원 (정답이 자연수여도 소수점 키를 보여 줘서 답을 알려 주지 않게)
+  const DEC_UNITS = ['g3-frac', 'g4-decimal', 'g5-decmul', 'g5-reduce', 'g6-decdiv1', 'g6-decdiv2', 'g6-circle', 'g6-solids', 'g6-ratio'];
+  const needDot = p => (p.type === 'number' || p.type === 'multi') && (DEC_UNITS.includes(p.uid) || [].concat(p.answer).some(v => !Number.isInteger(v)));
+  // o: { ok: 확인 키 글자, hint: 힌트 키를 보일지 }
+  const padHTML = (p, o = {}) => {
+    const multi = p.type !== 'number', key = (k, label = k, cls = '') => `<button class="key ${cls}" data-pk="${k}">${label}</button>`;
+    const blank = '<span class="key-gap"></span>';
+    return `<div class="keypad qpad no-read">
+      ${key('7')}${key('8')}${key('9')}${key('⌫', '⌫', 'fn')}
+      ${key('4')}${key('5')}${key('6')}${needDot(p) ? key('.') : blank}
+      ${key('1')}${key('2')}${key('3')}${key('0')}
+      ${o.hint === false ? (multi ? key('next', '다음 칸 ▶', 'fn wide2') : blank + blank) : (multi ? key('hint', '💡', 'fn') + key('next', '다음 칸 ▶', 'fn') : key('hint', '💡 힌트', 'fn wide2'))}
+      ${key('ok', o.ok || '확인 ✔', 'ok wide2')}
+    </div>`;
+  };
+  let padReset = null; // 다시 풀 때 숫자판이 첫 칸부터 쓰게
+  function attachKeypad(root, o = {}) {
     const inputs = [...root.querySelectorAll('.answer-card input')];
     if (!inputs.length) return;
     let cur = inputs[0];
     const mark = () => inputs.forEach(x => x.classList.toggle('cur', x === cur));
+    padReset = () => { cur = inputs[0]; mark(); };
     inputs.forEach(inp => { inp.setAttribute('inputmode', 'none'); inp.addEventListener('focus', () => { cur = inp; mark(); }); inp.addEventListener('click', () => { cur = inp; mark(); }); });
     mark();
     root.querySelectorAll('[data-pk]').forEach(b => {
       b.addEventListener('mousedown', e => e.preventDefault());
       b.onclick = () => {
-        if (cur.disabled) return;
+        if (cur.disabled || b.disabled) return;
         const k = b.dataset.pk;
+        if (k === 'ok') return o.onOk && o.onOk();
+        if (k === 'hint') return o.onHint && o.onHint();
         if (k === '⌫') cur.value = cur.value.slice(0, -1);
         else if (k === 'next') cur = inputs[(inputs.indexOf(cur) + 1) % inputs.length];
         else if (cur.value.length < 10) cur.value += k;
@@ -324,6 +343,8 @@
       const nb = $('#nextBtn');
       if (nb) nb.onclick = () => { if (st.i + 1 < cfg.total) { st.i++; newProblem(); } else finish(); };
     };
+    // 힌트나 '다시 생각해요'는 문제와 답 칸 사이에 보여서 문제가 화면에서 사라지지 않게
+    const fbTop = html => { const el = $('#fbTop'); el.innerHTML = html; el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
     const nextBtn = () => `<div class="row"><button class="btn primary" id="nextBtn">${st.i + 1 < cfg.total ? '다음 문제 ▶' : '결과 보기 🏁'}</button></div>`;
     const lock = () => $app.querySelectorAll('.answer-card input, .answer-card button').forEach(x => (x.disabled = true));
     const done = firstTry => {
@@ -342,19 +363,22 @@
         st.results[st.i] = st.tries === 0 ? 1 : 0.5;
         if (btn) btn.classList.add('right');
         done(st.tries === 0);
+        $('#fbTop').innerHTML = '';
         fb(`<div class="fb good"><div class="fb-title">${MT.pick(PRAISE)}</div><details><summary>풀이 다시 보기</summary>${stepsHTML(p)}</details>${nextBtn()}</div>`);
       } else if (st.tries === 0) {
         st.tries = 1;
         if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
         $app.querySelectorAll('.answer-card input').forEach(x => (x.value = ''));
-        fb(`<div class="fb retry"><div class="fb-title">🤔 다시 한번 생각해 볼까요?</div><div class="hint">${p.hint}</div></div>`);
+        fbTop(`<div class="fb retry"><div class="fb-title">🤔 다시 한번 생각해 볼까요?</div><div class="hint">${p.hint}</div></div>`);
         const first = $app.querySelector('.answer-card input');
-        if (first) first.focus();
+        if (useKeypad() && padReset) padReset();
+        else if (first) first.focus({ preventScroll: true });
       } else {
         st.results[st.i] = 0;
         if (btn) btn.classList.add('wrong');
         if (p.type === 'choice') $app.querySelector(`.choice[data-k="${p.answer}"]`).classList.add('right');
         done(false);
+        $('#fbTop').innerHTML = '';
         fb(`<div class="fb sol"><div class="fb-title">💪 괜찮아요! 같이 풀어 봐요.</div>${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div>
           ${p.fromWrong ? '' : '<p class="note-saved">📝 오답노트에 저장했어요.</p>'}${nextBtn()}</div>`);
       }
@@ -378,33 +402,35 @@
           }).join('')}</div>
           <section class="card q-card" id="qcard">
             <div class="q-head"><span class="q-num">문제 ${st.i + 1}</span>${cfg.tag ? `<span class="q-tag">${cfg.tag(p)}</span>` : ''}
-              <span class="q-tools"><button class="icon-btn" id="flag" title="이 문제 이상해요">🚩</button><button class="icon-btn" id="memo" title="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
+              <span class="q-tools"><button class="icon-btn" id="memo" title="풀이 메모장" aria-label="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기" aria-label="읽어 주기">🔊</button></span></div>
             <div class="q-text">${p.q}</div>
             ${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}
+            <div class="flag-row"><button class="flag-link" id="flag">🚩 문제가 이상해요</button></div>
           </section>
+          <div id="fbTop"></div>
           <section class="card answer-card">
             ${answerUI(p)}
-            ${p.type !== 'choice' && useKeypad() ? padHTML(p.type !== 'number') : ''}
-            <div class="row">
+            ${p.type !== 'choice' && useKeypad() ? padHTML(p) : `<div class="row">
               <button class="btn ghost" id="hintBtn">💡 힌트</button>
               ${p.type === 'choice' ? '' : '<button class="btn primary" id="check">확인하기</button>'}
-            </div>
+            </div>`}
           </section>
           <div id="fb"></div>
         </main>`;
       $('#speak').onclick = () => speakEl($('#qcard'));
       $('#memo').onclick = () => MT.scratch.toggle();
       $('#flag').onclick = () => MT.extra.flagProblem(p);
-      $('#hintBtn').onclick = () => { if (!st.done) fb(`<div class="fb hintbox"><div class="fb-title">💡 힌트</div><div class="hint">${p.hint}</div></div>`); };
+      const showHint = () => { if (!st.done) fbTop(`<div class="fb hintbox"><div class="fb-title">💡 힌트</div><div class="hint">${p.hint}</div></div>`); };
+      if ($('#hintBtn')) $('#hintBtn').onclick = showHint;
       if (p.type === 'choice') {
         $app.querySelectorAll('.choice').forEach(b => (b.onclick = () => result(+b.dataset.k === p.answer, b)));
       } else {
         const check = () => {
           const ok = judge(p);
-          if (ok === null) return fb('<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요!</div></div>');
+          if (ok === null) return fbTop('<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요!</div></div>');
           result(ok);
         };
-        $('#check').onclick = check;
+        if ($('#check')) $('#check').onclick = check;
         $app.querySelectorAll('.answer-card input').forEach((inp, k, all) => {
           inp.addEventListener('keydown', e => {
             if (e.key !== 'Enter') return;
@@ -413,7 +439,7 @@
           });
         });
         const first = $app.querySelector('.answer-card input');
-        if (useKeypad()) attachKeypad($app);
+        if (useKeypad()) attachKeypad($app, { onOk: check, onHint: showHint });
         else if (first && matchMedia('(pointer: fine)').matches) first.focus();
       }
       window.scrollTo(0, 0);
@@ -812,12 +838,14 @@
           <div class="progress">${list.map((_, k) => `<span class="dot ${k < i ? 'ok' : k === i ? 'now' : ''}"></span>`).join('')}</div>
           <section class="card q-card" id="qcard">
             <div class="q-head"><span class="q-num">${i + 1} / ${list.length}</span><span class="q-tag">${cfg.tag ? cfg.tag(p) : ''}</span>
-              <span class="q-tools"><button class="icon-btn" id="flag" title="이 문제 이상해요">🚩</button><button class="icon-btn" id="memo" title="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기">🔊</button></span></div>
+              <span class="q-tools"><button class="icon-btn" id="memo" title="풀이 메모장" aria-label="풀이 메모장">✏️</button><button class="icon-btn" id="speak" title="읽어 주기" aria-label="읽어 주기">🔊</button></span></div>
             <div class="q-text">${p.q}</div>${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}
+            <div class="flag-row"><button class="flag-link" id="flag">🚩 문제가 이상해요</button></div>
           </section>
-          <section class="card answer-card">${answerUI(p)}${p.type !== 'choice' && useKeypad() ? padHTML(p.type !== 'number') : ''}
-            <div class="row">${p.type === 'choice' ? '' : `<button class="btn primary" id="next">${i + 1 < list.length ? '다음 ▶' : '채점하기 🏁'}</button>`}</div>
-          </section><div id="fb"></div>
+          <div id="fb"></div>
+          <section class="card answer-card">${answerUI(p)}${p.type !== 'choice' && useKeypad() ? padHTML(p, { hint: false, ok: i + 1 < list.length ? '다음 ▶' : '채점 🏁' })
+            : `<div class="row">${p.type === 'choice' ? '' : `<button class="btn primary" id="next">${i + 1 < list.length ? '다음 ▶' : '채점하기 🏁'}</button>`}</div>`}
+          </section>
         </main>`;
       $('#speak').onclick = () => speakEl($('#qcard'));
       $('#memo').onclick = () => MT.scratch.toggle();
@@ -826,9 +854,9 @@
       if (p.type === 'choice') $app.querySelectorAll('.choice').forEach(b => (b.onclick = () => go(+b.dataset.k === p.answer)));
       else {
         const next = () => { const ok = judge(p); if (ok === null) { $('#fb').innerHTML = '<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요!</div></div>'; return; } go(ok); };
-        $('#next').onclick = next;
+        if ($('#next')) $('#next').onclick = next;
         $app.querySelectorAll('.answer-card input').forEach((inp, k, all) => inp.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (k < all.length - 1 && !all[k + 1].value) all[k + 1].focus(); else next(); }));
-        if (useKeypad()) attachKeypad($app);
+        if (useKeypad()) attachKeypad($app, { onOk: next });
         else { const f = $app.querySelector('.answer-card input'); if (f && matchMedia('(pointer: fine)').matches) f.focus(); }
       }
       window.scrollTo(0, 0);
@@ -951,6 +979,7 @@
   // 주소(#)에 따라 화면 고르기
   // ======================================================================
   function route() {
+    window.scrollTo(0, 0);
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     clearInterval(drillTimer);
     MT.scratch.close();

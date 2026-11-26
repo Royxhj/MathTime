@@ -1,7 +1,7 @@
 // 학년별 단원 목록 (교과서 단원 구성 참고). id가 있는 단원은 개념 설명과 문제가 준비된 단원이다.
 MT.curriculum = [
   {
-    grade: 2, color: '#ff8787', icon: '🐣',
+    grade: 2, color: '#e03131', icon: '🐣',
     semesters: [
       { name: '1학기', units: [
         { id: 'g2-num3', title: '세 자리 수', icon: '💯' },
@@ -22,7 +22,7 @@ MT.curriculum = [
     ],
   },
   {
-    grade: 3, color: '#ffa94d', icon: '🐥',
+    grade: 3, color: '#e8590c', icon: '🐥',
     semesters: [
       { name: '1학기', units: [
         { id: 'g3-addsub3', title: '덧셈과 뺄셈', icon: '➕' },
@@ -43,7 +43,7 @@ MT.curriculum = [
     ],
   },
   {
-    grade: 4, color: '#69db7c', icon: '🐸',
+    grade: 4, color: '#2f9e44', icon: '🐸',
     semesters: [
       { name: '1학기', units: [
         { id: 'g4-bignum', title: '큰 수', icon: '🔢' },
@@ -64,7 +64,7 @@ MT.curriculum = [
     ],
   },
   {
-    grade: 5, color: '#4dabf7', icon: '🐬',
+    grade: 5, color: '#1c7ed6', icon: '🐬',
     semesters: [
       { name: '1학기', units: [
         { id: 'g5-mixed', title: '자연수의 혼합 계산', icon: '🧮' },
@@ -85,7 +85,7 @@ MT.curriculum = [
     ],
   },
   {
-    grade: 6, color: '#b197fc', icon: '🦄',
+    grade: 6, color: '#7048e8', icon: '🦄',
     semesters: [
       { name: '1학기', units: [
         { id: 'g6-fracdiv1', title: '분수의 나눗셈', icon: '➗' },
