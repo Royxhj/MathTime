@@ -76,7 +76,7 @@ icons/                앱 아이콘 (tools/make_icons.py 로 다시 만들 수 �
 2. `js/curriculum.js`에서 해당 단원에 `id: '아이디'` 추가
 3. 새 파일을 만들었다면 `index.html`과 `sw.js`의 파일 목록에 추가
 
-앱 파일을 고친 뒤 배포할 때는 `sw.js`의 `CACHE` 이름 숫자를 올려야 설치된 앱도 새 버전을 받아요.
+앱 파일을 고친 뒤 배포할 때는 `sw.js`의 `CACHE` 숫자와 `index.html`의 `?v=` 숫자를 함께 올려야 설치된 앱도 새 버전을 받아요.
 
 ## 내 컴퓨터에서 실행
 

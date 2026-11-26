@@ -843,7 +843,7 @@
         <main class="wrap">
           <section class="card result"><div class="score">${score}<small>점</small></div><h2>${msg}</h2><p>${list.length}문제 중 <b>${right}</b>문제 정답 · 최고 ${S.data().exams[cfg.key].best}점</p>
             ${right < list.length ? '<p class="note-saved">📝 틀린 문제는 오답노트에 저장했어요.</p>' : ''}
-            <div class="row wrap-row"><button class="btn primary" id="again">🔁 다시 보기</button><a class="btn ghost" href="${cfg.back}">돌아가기</a></div></section>
+            <div class="row wrap-row"><button class="btn primary" id="again">🔁 다시 풀기</button><a class="btn ghost" href="${cfg.back}">돌아가기</a></div></section>
           <h2 class="sec-title">채점 결과</h2>
           ${list.map((p, k) => `<div class="exam-item ${ans[k] ? 'ok' : 'no'}"><div class="ei-head"><b>${ans[k] ? '⭕' : '❌'} ${k + 1}번</b>${cfg.tag ? `<small>${cfg.tag(p)}</small>` : ''}</div>
             <div class="ei-q">${p.q}</div>${ans[k] ? '' : `<details><summary>풀이와 정답 보기</summary>${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div></details>`}</div>`).join('')}
@@ -980,6 +980,29 @@
       default: return viewHome();
     }
   }
+  // ---------- 숫자 뒤 조사 고치기: "8를" → "8을", "분수 + 은/는"도 분자를 보고 고친다 ----------
+  const PAIRS = { 을: '을/를', 를: '을/를', 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' };
+  const JOSA_RE = /(\d+(?:\.\d+)?)(을|를|이|가|은|는|과|와)(?=[\s.,!?)·:…]|$)/g;
+  const LEAD_RE = /^(을|를|이|가|은|는|과|와)(?=[\s.,!?)·:…]|$)/;
+  function fixJosa(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (w.nextNode()) nodes.push(w.currentNode);
+    for (const t of nodes) {
+      if (t.parentElement && t.parentElement.closest('svg, textarea, pre')) continue;
+      let v = t.nodeValue.replace(JOSA_RE, (m, n, pt) => MT.j(n, PAIRS[pt]));
+      const prev = t.previousSibling, lead = v.match(LEAD_RE);
+      if (lead && prev && prev.nodeType === 1 && prev.classList.contains('frac')) {
+        const n = (prev.querySelector('.fn') || {}).textContent;
+        if (/^\d+$/.test((n || '').trim())) v = MT.p(n.trim(), PAIRS[lead[1]]) + v.slice(1);
+      }
+      if (v !== t.nodeValue) t.nodeValue = v;
+    }
+  }
+  new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) fixJosa(n); else if (n.nodeType === 3 && n.parentNode) fixJosa(n.parentNode); }); })
+    .observe($app, { childList: true, subtree: true });
+  MT.fixJosa = fixJosa;
+
   MT.ui = { app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
   applySettings();
   window.addEventListener('hashchange', route);

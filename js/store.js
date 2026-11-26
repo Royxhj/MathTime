@@ -28,7 +28,19 @@ MT.store = (() => {
     return d;
   }
   let db = load();
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* 저장 공간 부족 */ } };
+  // 저장 공간이 꽉 차면 오래된 오답의 그림부터 비우고 다시 저장한다
+  const save = () => {
+    for (let tries = 0; tries < 6; tries++) {
+      try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch {
+        const all = Object.values(db.data).flatMap(d => d.wrong || []);
+        const withPic = all.filter(w => w.p && w.p.pic).sort((a, b) => (a.added < b.added ? -1 : 1));
+        if (withPic.length) withPic.slice(0, Math.ceil(withPic.length / 2)).forEach(w => { w.p.pic = ''; });
+        else if (all.length) for (const d of Object.values(db.data)) if (d.wrong) d.wrong.splice(0, Math.ceil(d.wrong.length / 2));
+        else return false;
+      }
+    }
+    return false;
+  };
   save();
 
   const me = () => db.profiles.find(p => p.id === db.current) || null;
@@ -113,11 +125,29 @@ MT.store = (() => {
     if (d.goalsMet[w.key] || w.solved < d.goal.solved || w.days < d.goal.days) return false;
     d.goalsMet[w.key] = true; save(); return true;
   }
+  // 불러온 파일 정리: 이름표·꾸미기는 글자만, 오답 문제의 HTML에서는 스크립트와 on… 속성을 없앤다
+  const noTags = v => String(v == null ? '' : v).replace(/[<>"'&]/g, '').slice(0, 20);
+  const safeHtml = v => (typeof v === 'string' ? v.replace(/<\s*\/?\s*(script|iframe|object|embed|link|meta|style)[^>]*>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/javascript:/gi, '') : v);
+  function clean(x) {
+    x.profiles = x.profiles.filter(p => p && p.id).map(p => ({ id: noTags(p.id).replace(/[^\w-]/g, ''), name: noTags(p.name), grade: Math.max(2, Math.min(6, +p.grade || 2)), avatar: noTags(p.avatar) || '🦉' }));
+    const data = {};
+    for (const [id, d] of Object.entries(x.data || {})) {
+      if (!d || typeof d !== 'object') continue;
+      if (d.pet) d.pet.wear = noTags(d.pet.wear);
+      for (const w of d.wrong || []) if (w && w.p) for (const k of ['q', 'pic', 'hint', 'answerText']) w.p[k] = safeHtml(w.p[k]);
+      for (const w of d.wrong || []) if (w && w.p) { w.p.steps = (w.p.steps || []).map(safeHtml); w.p.choices = w.p.choices && w.p.choices.map(safeHtml); w.id = noTags(w.id).replace(/[^\w-]/g, ''); }
+      data[noTags(id).replace(/[^\w-]/g, '')] = d;
+    }
+    x.data = data;
+    if (x.current) x.current = noTags(x.current).replace(/[^\w-]/g, '');
+    return x;
+  }
   // 백업: 모든 프로필과 기록을 한 덩어리로
   const exportAll = () => ({ app: 'MathTime', version: 2, saved: new Date().toISOString(), db });
   function importAll(obj) {
     const x = obj && obj.app === 'MathTime' ? obj.db : obj;
     if (!x || !Array.isArray(x.profiles) || typeof x.data !== 'object') throw new Error('수학 시간 백업 파일이 아니에요.');
+    clean(x);
     db = { profiles: x.profiles, current: x.current || (x.profiles[0] && x.profiles[0].id) || null, data: x.data, settings: { theme: 'light', font: 'm', ...(x.settings || {}) } };
     save();
   }
@@ -125,6 +155,7 @@ MT.store = (() => {
   function mergeAll(obj) {
     const x = obj && obj.app === 'MathTime' ? obj.db : obj;
     if (!x || !Array.isArray(x.profiles) || typeof x.data !== 'object') throw new Error('수학 시간 백업 파일이 아니에요.');
+    clean(x);
     const maxObj = (a, b) => { for (const k in b) a[k] = Math.max(a[k] || 0, b[k] || 0); };
     let added = 0, merged = 0;
     for (const p of x.profiles) {
