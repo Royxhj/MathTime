@@ -75,6 +75,7 @@
       box.innerHTML = `<div class="sc-bar"><b>✏️ 풀이 메모장</b><span>${['#343a40', '#f03e3e', '#1c7ed6'].map((c, i) => `<button class="sc-col${i ? '' : ' on'}" data-c="${c}" style="background:${c}" aria-label="펜 색"></button>`).join('')}</span>
         <button class="sc-btn" data-a="clear">지우기</button><button class="sc-btn" data-a="close">닫기</button></div><canvas></canvas>`;
       document.body.appendChild(box);
+      document.body.classList.add('scratch-open');
       const cv = box.querySelector('canvas'), ctx = cv.getContext('2d');
       const fit = () => { const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.scale(dpr, dpr); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = color; };
       let color = '#343a40', drawing = false;
@@ -90,7 +91,7 @@
         if (a === 'close') MT.scratch.close();
       });
     },
-    close() { const b = document.getElementById('scratch'); if (b) b.remove(); },
+    close() { const b = document.getElementById('scratch'); if (b) b.remove(); document.body.classList.remove('scratch-open'); },
     toggle() { document.getElementById('scratch') ? this.close() : this.open(); },
   };
 })();

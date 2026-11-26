@@ -164,3 +164,6 @@
 :root[data-theme="dark"] .choice.right { background: #1f3326; }
 :root[data-theme="dark"] .choice.wrong { background: #3a2226; }
 :root[data-theme="dark"] .w-cell { background: #1f3245; color: #a5d8ff; }
+
+/* 메모장이 열려 있을 때 아래까지 스크롤할 수 있게 */
+body.scratch-open { padding-bottom: 48vh; }
