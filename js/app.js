@@ -7,10 +7,43 @@
   const PRAISE = ['정답이에요! 🎉', '훌륭해요! 👏', '맞았어요! 최고! 🌟', '와, 정말 잘했어요! 💯', '딩동댕! 🔔'];
   const AVATARS = ['🦉', '🐰', '🐻', '🐯', '🦊', '🐼', '🐸', '🐧', '🦄', '🐬', '🐱', '🐶'];
   const TIERS = {
-    basic: { name: '기본', icon: '🌱', lv: [0, 0, 1, 1, 2], key: '@b', desc: '쉬운 문제로 개념 익히기' },
-    normal: { name: '실력', icon: '⭐', lv: [0, 1, 2, 3, 4], key: '', desc: '교과서 수준 문제' },
-    hard: { name: '도전', icon: '🏆', lv: [2, 3, 4, 'C', 'C'], key: '@h', desc: '여러 단계로 푸는 응용 문제' },
+    basic: { name: '기본', icon: '🌱', lv: [[0, 1], [0, 1], [1, 2], [1, 2], [2, 3]], key: '@b', desc: '쉬운 문제로 개념 익히기' },
+    normal: { name: '실력', icon: '⭐', lv: [[1, 2], [2, 3], [3, 4], [3, 4, 'H'], ['H']], key: '', desc: '교과서 수준 + 응용 1~2문제' },
+    hard: { name: '도전', icon: '🏆', lv: [['H'], ['H'], ['H', 'C'], ['H'], ['H', 'C']], key: '@h', desc: '여러 단계로 푸는 어려운 문제' },
   };
+
+  // ---------- 문제 만들기: 난이도 고르기 + 같은 문제 반복 막기 ----------
+  // spec: 0~4(단원 기본 단계), 'H'(어려운 문제 은행), 'C'(도전 문제), 또는 그 배열(무작위로 하나)
+  function genFor(id, spec) {
+    const def = MT.units[id], s = Array.isArray(spec) ? MT.pick(spec) : spec;
+    if (s === 'C') return MT.challenge[id] ? MT.challenge[id]() : def.problem(4);
+    if (s === 'H') {
+      const bank = (MT.hard[id] || []).concat(MT.challenge[id] ? [MT.challenge[id]] : []);
+      return bank.length ? MT.pick(bank)() : def.problem(4);
+    }
+    return def.problem(s);
+  }
+  const plainQ = p => String(p.q).replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  // 저장 공간을 아끼려고 문제 글을 짧은 해시로 줄여 기억한다
+  const qKey = p => { let h = 5381; for (const c of `${plainQ(p)}|${JSON.stringify(p.answer)}`) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+  const qSkel = p => plainQ(p).replace(/\d+(\.\d+)?/g, '#');
+  // 최근에 낸 문제(단원마다 100개)와 이번 판에 낸 문제 틀을 피해서 새 문제를 고른다
+  function freshProblem(id, spec, round, o = {}) {
+    const d = S.data(), seen = (d.seen = d.seen || {})[id] || [];
+    let pick = null;
+    for (let t = 0; t < 40; t++) {
+      const p = genFor(id, spec);
+      if (!pick) pick = p;
+      if (seen.includes(qKey(p)) && t < 30) continue;
+      if (round && round.has(qSkel(p)) && t < 20) continue;
+      pick = p;
+      break;
+    }
+    pick.uid = id;
+    if (round) round.add(qSkel(pick));
+    if (!o.noSave) { d.seen[id] = seen.concat(qKey(pick)).slice(-100); S.save(); }
+    return pick;
+  }
 
   const $ = s => $app.querySelector(s);
   const stars = n => `<span class="stars">${'★'.repeat(n)}<span class="off">${'☆'.repeat(3 - n)}</span></span>`;
@@ -463,13 +496,11 @@
   function viewPractice(id, tier) {
     const def = MT.units[id], inf = info(id), t = TIERS[tier] || TIERS.normal;
     if (!def || !inf) return viewHome();
+    const round = new Set();
     runQuiz({
       title: `${t.icon} ${inf.u.title} · ${t.name}`, back: `#/unit/${id}`, total: ROUND,
       next: i => {
-        const lv = t.lv[i];
-        const p = lv === 'C' ? (MT.challenge[id] ? MT.challenge[id]() : def.problem(4)) : def.problem(lv);
-        p.uid = id;
-        return p;
+        return freshProblem(id, t.lv[i], round);
       },
       finish: rs => {
         const s = starOf(scoreOf(rs), ROUND);
@@ -493,11 +524,10 @@
     const mine = allUnits().filter(u => u.grade === me.grade).concat(me.grade ? [] : allUnits());
     const studied = mine.filter(u => d.stats[u.id] || d.stars[u.id]);
     const pool = studied.length >= 2 ? studied : mine;
-    const list = review.slice();
+    const list = review.slice(), todayRound = new Set();
     while (list.length < TODAY_N) {
-      const u = MT.pick(pool), p = MT.units[u.id].problem(MT.R(1, 3));
-      p.uid = u.id;
-      list.push(p);
+      const u = MT.pick(pool);
+      list.push(freshProblem(u.id, [1, 2, 3, 3, 4, 'H'], todayRound));
     }
     runQuiz({
       title: '☀️ 오늘의 학습', back: '#/', total: list.length,
@@ -884,13 +914,15 @@
   function viewUnitExam(id) {
     const def = MT.units[id], inf = info(id);
     if (!def || !inf) return viewHome();
-    const list = [0, 1, 1, 2, 2, 3, 3, 4, 4, 'C'].map(lv => { const p = lv === 'C' ? (MT.challenge[id] ? MT.challenge[id]() : def.problem(4)) : def.problem(lv); p.uid = id; return p; });
+    const round = new Set();
+    const list = [[1, 2], [2, 3], [2, 3], [3, 4], [3, 4], [3, 4], ['H'], ['H'], ['H'], ['H', 'C']].map(spec => freshProblem(id, spec, round));
     runExam({ title: `📋 ${inf.u.title} 단원 평가`, back: `#/unit/${id}`, key: id, list, again: () => viewUnitExam(id) });
   }
   function viewSemExam(code) {
     const [gr, si] = code.split('-').map(Number), g = MT.curriculum.find(x => x.grade === gr), s = g && g.semesters[si];
     if (!s) return viewHome();
-    const list = MT.shuffle(s.units.flatMap(u => [MT.R(1, 2), MT.R(2, 4)].map(lv => { const p = MT.units[u.id].problem(lv); p.uid = u.id; return p; })));
+    const round = new Set();
+    const list = MT.shuffle(s.units.flatMap(u => [[1, 2, 3], [3, 4, 'H']].map(spec => freshProblem(u.id, spec, round))));
     runExam({ title: `📋 ${gr}학년 ${s.name} 총정리`, back: `#/grade/${gr}`, key: `sem${code}`, list, tag: p => info(p.uid).u.title, again: () => viewSemExam(code) });
   }
 
@@ -927,9 +959,9 @@
   }
   function makeSheet(st) {
     const def = MT.units[st.unit], inf = info(st.unit), t = TIERS[st.tier];
+    const printRound = new Set();
     const list = Array.from({ length: st.n }, (_, i) => {
-      const lv = t.lv[i % t.lv.length];
-      return lv === 'C' ? (MT.challenge[st.unit] ? MT.challenge[st.unit]() : def.problem(4)) : def.problem(lv);
+      return freshProblem(st.unit, t.lv[i % t.lv.length], printRound, { noSave: true });
     });
     const blank = p => (p.type === 'choice' ? `<div class="ws-choices">${p.choices.map((c, k) => `<span>${'①②③④'[k]} ${c}</span>`).join('')}</div>` : `<div class="ws-ans">답: ____________ ${p.unit || (p.fields ? p.fields.join(' ') : '')}</div>`);
     return `<section class="print-sheet">
@@ -1032,7 +1064,7 @@
     .observe($app, { childList: true, subtree: true });
   MT.fixJosa = fixJosa;
 
-  MT.ui = { app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
+  MT.ui = { freshProblem, app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
   applySettings();
   window.addEventListener('hashchange', route);
   route();

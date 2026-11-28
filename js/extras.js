@@ -159,10 +159,10 @@
   function startBattle(cfg) {
     const names = [cfg.p1, cfg.p2], score = [0, 0];
     let round = 0, turn = 0, p = null, got = [false, false];
+    const battleRound = new Set();
     const newProblem = () => {
       const id = MT.units[cfg.unit] ? cfg.unit : MT.pick(cfg.units).id;
-      p = MT.units[id].problem(MT.R(1, 3));
-      p.uid = id;
+      p = U().freshProblem(id, [1, 2, 3, 3, 'H'], battleRound);
       got = [false, false];
     };
     const handOver = () => {
@@ -228,47 +228,74 @@
   // ======================================================================
   // 🐣 캐릭터 키우기: 문제를 맞히면 먹이를 받고, 먹이를 주면 자란다
   // ======================================================================
-  const STAGES = [[1, '🥚', '알'], [2, '🐣', '아기 새'], [4, '🐥', '병아리'], [7, '🦉', '부엉이'], [10, '🦅', '독수리'], [14, '🐉', '용']];
+  // 캐릭터 종류: 단계마다 [필요 레벨, 모양, 이름]. 종류마다 레벨과 꾸미기를 따로 저장한다
+  const LV = [1, 2, 4, 7, 10, 14];
+  const KINDS = {
+    bird: { name: '새', stages: ['🥚 알', '🐣 아기 새', '🐥 병아리', '🦉 부엉이', '🦅 독수리', '🐉 용'] },
+    dino: { name: '공룡', stages: ['🥚 공룡 알', '🦎 도마뱀', '🐊 악어', '🦕 초식 공룡', '🦖 티라노사우루스', '🐉 용'] },
+    cat: { name: '고양이', stages: ['🐾 발자국', '🐱 아기 고양이', '🐈 고양이', '🐆 표범', '🦁 사자', '🐯 호랑이'] },
+    dog: { name: '강아지', stages: ['🐾 발자국', '🐶 아기 강아지', '🐕 강아지', '🦮 안내견', '🐺 늑대', '🦊 여우 왕'] },
+    sea: { name: '바다 친구', stages: ['🫧 물방울', '🐟 물고기', '🐠 열대어', '🐡 복어', '🐬 돌고래', '🐳 고래'] },
+    plant: { name: '식물', stages: ['🌰 씨앗', '🌱 새싹', '🌿 줄기', '🌷 꽃봉오리', '🌻 해바라기', '🌳 큰 나무'] },
+    bug: { name: '곤충', stages: ['🥚 작은 알', '🐛 애벌레', '🐞 무당벌레', '🐝 꿀벌', '🦗 귀뚜라미', '🦋 나비'] },
+    horse: { name: '말', stages: ['🥚 반짝이 알', '🐴 망아지', '🐎 말', '🦄 유니콘', '🐲 아기 용', '🐉 용'] },
+  };
   const ITEMS = [[2, '🎀', '리본'], [3, '🧢', '모자'], [5, '🕶️', '선글라스'], [6, '🎓', '학사모'], [8, '👑', '왕관'], [12, '🪄', '요술봉']];
   const need = lv => lv * 30;
   // '로/으로': 받침이 없거나 ㄹ 받침이면 '로'
   const ro = w => { const c = w.charCodeAt(w.length - 1) - 0xac00, b = c >= 0 && c < 11172 ? c % 28 : 0; return w + (b === 0 || b === 8 ? '로' : '으로'); };
-  const stageOf = lv => STAGES.filter(s => lv >= s[0]).pop();
-  const petOf = () => S.data().pet;
-  MT.petChip = () => { const pet = petOf(), s = stageOf(pet.level); return `<a class="pet-chip" href="#/pet" aria-label="내 캐릭터">${s[1]}${pet.wear || ''}<small>Lv.${pet.level}</small></a>`; };
+  const stage = (kind, lv) => { const k = KINDS[kind] || KINDS.bird; let i = 0; LV.forEach((l, j) => { if (lv >= l) i = j; }); const [e, ...n] = k.stages[i].split(' '); return { e, name: n.join(' '), i }; };
+  const nextStage = (kind, lv) => { const i = LV.findIndex(l => l > lv); if (i < 0) return null; const [e, ...n] = (KINDS[kind] || KINDS.bird).stages[i].split(' '); return { lv: LV[i], e, name: n.join(' ') }; };
+  // 먹이는 모든 캐릭터가 함께 쓰고, 레벨·경험치·꾸미기는 캐릭터마다 따로
+  const petBox = () => { const d = S.data(); d.pet = d.pet || { food: 0, active: 'bird', list: {} }; d.pet.list = d.pet.list || {}; return d.pet; };
+  const petOf = kind => { const box = petBox(), k = kind || box.active || 'bird'; return (box.list[k] = box.list[k] || { xp: 0, level: 1, wear: '' }); };
+  MT.petChip = () => { const box = petBox(), pet = petOf(), st = stage(box.active, pet.level); return `<a class="pet-chip" href="#/pet" aria-label="내 캐릭터">${st.e}${pet.wear || ''}<small>Lv.${pet.level}</small></a>`; };
   MT.routes.pet = () => {
-    const pet = petOf();
+    const box = petBox();
     const draw = (msg = '') => {
-      const s = stageOf(pet.level), next = STAGES.find(x => x[0] > pet.level);
+      const kind = box.active || 'bird', pet = petOf(kind), st = stage(kind, pet.level), nx = nextStage(kind, pet.level);
       U().app.innerHTML = U().header('🐣 내 캐릭터', '#/') + `
         <main class="wrap">
           <section class="card result pet">
-            <div class="pet-big">${s[1]}<span class="pet-wear">${pet.wear || ''}</span></div>
-            <h2>${s[2]} · Lv.${pet.level}</h2>
+            <div class="pet-big">${st.e}<span class="pet-wear">${pet.wear || ''}</span></div>
+            <h2>${st.name} · Lv.${pet.level}</h2>
             <div class="g-line"><span>경험치 ${pet.xp} / ${need(pet.level)}</span><div class="pbar"><div style="width:${(pet.xp / need(pet.level)) * 100}%"></div></div></div>
-            <p>🍎 먹이 <b>${pet.food}</b>개 ${next ? `· Lv.${next[0]}${MT.p(next[0], '이/가')} 되면 ${next[1]} ${ro(next[2])} 자라요` : '· 가장 크게 자랐어요!'}</p>
+            <p>🍎 먹이 <b>${box.food}</b>개 ${nx ? `· Lv.${nx.lv}${MT.p(nx.lv, '이/가')} 되면 ${nx.e} ${ro(nx.name)} 자라요` : '· 가장 크게 자랐어요!'}</p>
             <p class="f-err">${msg}</p>
-            <div class="row wrap-row"><button class="btn primary" id="feed1" ${pet.food ? '' : 'disabled'}>🍎 먹이 1개 주기</button><button class="btn" id="feedAll" ${pet.food > 1 ? '' : 'disabled'}>🍎 모두 주기</button></div>
-            <p class="caption">문제를 한 번에 맞히면 먹이 1개, 계산 연습 5개마다 1개, 평가 20점마다 1개를 받아요.</p>
+            <div class="row wrap-row"><button class="btn primary" id="feed1" ${box.food ? '' : 'disabled'}>🍎 먹이 1개 주기</button><button class="btn" id="feedAll" ${box.food > 1 ? '' : 'disabled'}>🍎 모두 주기</button></div>
+            <p class="caption">문제를 한 번에 맞히면 먹이 1개, 계산 연습 5개마다 1개, 평가 20점마다 1개를 받아요. 먹이는 모든 캐릭터가 함께 써요.</p>
           </section>
+          <h2 class="sec-title">🔄 캐릭터 바꾸기</h2>
+          <p class="lead">캐릭터마다 레벨이 따로 저장돼요. 바꿔도 키운 레벨은 그대로 남아 있어요.</p>
+          <div class="kinds">${Object.entries(KINDS).map(([k, v]) => { const pp = box.list[k], lv = pp ? pp.level : 1, s2 = stage(k, lv);
+            return `<button class="kind${k === kind ? ' on' : ''}" data-kind="${k}"><span>${s2.e}</span><b>${v.name}</b><small>${pp ? `Lv.${lv} · ${s2.name}` : '처음부터'}</small></button>`; }).join('')}</div>
           <h2 class="sec-title">🎁 꾸미기</h2>
           <div class="items">${ITEMS.map(([lv, e, n]) => `<button class="item${pet.wear === e ? ' on' : ''}" data-e="${e}" ${pet.level >= lv ? '' : 'disabled'}><span>${pet.level >= lv ? e : '🔒'}</span><small>${pet.level >= lv ? n : `Lv.${lv}`}</small></button>`).join('')}
             <button class="item${pet.wear ? '' : ' on'}" data-e=""><span>🚫</span><small>벗기</small></button></div>
         </main>`;
       const feed = n => {
-        const before = pet.level;
-        for (let i = 0; i < n && pet.food > 0; i++) { pet.food--; pet.xp += 10; while (pet.xp >= need(pet.level)) { pet.xp -= need(pet.level); pet.level++; } }
+        const before = pet.level, beforeStage = stage(kind, before).e;
+        for (let i = 0; i < n && box.food > 0; i++) { box.food--; pet.xp += 10; while (pet.xp >= need(pet.level)) { pet.xp -= need(pet.level); pet.level++; } }
         S.save();
         MT.fx.right();
         if (pet.level > before) {
-          const grew = stageOf(pet.level)[1] !== stageOf(before)[1];
           MT.fx.celebrate();
-          draw(grew ? `🎉 ${ro(stageOf(pet.level)[2])} 자랐어요!` : `⬆️ Lv.${pet.level}${MT.p(pet.level, '이/가')} 되었어요!`);
+          const after = stage(kind, pet.level);
+          draw(after.e !== beforeStage ? `🎉 ${ro(after.name)} 자랐어요!` : `⬆️ Lv.${pet.level}${MT.p(pet.level, '이/가')} 되었어요!`);
         } else draw('냠냠! 😋');
       };
       $('#feed1').onclick = () => feed(1);
-      $('#feedAll').onclick = () => feed(pet.food);
+      $('#feedAll').onclick = () => feed(box.food);
       U().app.querySelectorAll('[data-e]').forEach(b => (b.onclick = () => { pet.wear = b.dataset.e; S.save(); draw(); }));
+      U().app.querySelectorAll('[data-kind]').forEach(b => (b.onclick = () => {
+        if (b.dataset.kind === kind) return;
+        box.active = b.dataset.kind;
+        petOf(box.active);
+        S.save();
+        MT.fx.tick();
+        draw(`${KINDS[box.active].name} 캐릭터로 바꿨어요!`);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }));
     };
     draw();
   };

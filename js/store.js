@@ -3,7 +3,7 @@ MT.store = (() => {
   const KEY = 'mathtime-v2';
   const OLD_KEY = 'mathtime-progress-v1';
   const WRONG_MAX = 60;
-  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, xp: 0, level: 1, wear: '' } });
+  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, active: 'bird', list: {} }, seen: {} });
 
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -49,6 +49,8 @@ MT.store = (() => {
     if (!db.data[db.current]) db.data[db.current] = blank();
     const d = db.data[db.current];
     for (const k of Object.keys(blank())) if (d[k] == null) d[k] = blank()[k];
+    // 예전 캐릭터(하나뿐이던 때) 기록을 새 모양으로 옮긴다: 먹이는 함께, 레벨은 '새' 캐릭터로
+    if (d.pet && !d.pet.list) { const o = d.pet; d.pet = { food: o.food || 0, active: 'bird', list: { bird: { xp: o.xp || 0, level: o.level || 1, wear: o.wear || '' } } }; }
     return d;
   };
 
@@ -133,7 +135,7 @@ MT.store = (() => {
     const data = {};
     for (const [id, d] of Object.entries(x.data || {})) {
       if (!d || typeof d !== 'object') continue;
-      if (d.pet) d.pet.wear = noTags(d.pet.wear);
+      if (d.pet) { d.pet.wear = noTags(d.pet.wear); for (const v of Object.values(d.pet.list || {})) if (v) v.wear = noTags(v.wear); if (d.pet.active) d.pet.active = noTags(d.pet.active).replace(/[^\w]/g, ''); }
       for (const w of d.wrong || []) if (w && w.p) for (const k of ['q', 'pic', 'hint', 'answerText']) w.p[k] = safeHtml(w.p[k]);
       for (const w of d.wrong || []) if (w && w.p) { w.p.steps = (w.p.steps || []).map(safeHtml); w.p.choices = w.p.choices && w.p.choices.map(safeHtml); w.id = noTags(w.id).replace(/[^\w-]/g, ''); }
       data[noTags(id).replace(/[^\w-]/g, '')] = d;
@@ -176,7 +178,12 @@ MT.store = (() => {
       Object.assign(d.goalsMet, src.goalsMet || {});
       for (const w of src.wrong || []) if (!d.wrong.some(v => v.id === w.id || (v.uid === w.uid && v.p.q === w.p.q))) d.wrong.push(w);
       d.graduated = Math.max(d.graduated, src.graduated || 0);
-      if (src.pet && (src.pet.level > d.pet.level || (src.pet.level === d.pet.level && src.pet.xp > d.pet.xp))) d.pet = { ...src.pet };
+      if (src.pet) {
+        const sp = src.pet.list ? src.pet : { food: src.pet.food || 0, list: { bird: { xp: src.pet.xp || 0, level: src.pet.level || 1, wear: src.pet.wear || '' } } };
+        if (!d.pet.list) d.pet = { food: d.pet.food || 0, active: 'bird', list: { bird: { xp: d.pet.xp || 0, level: d.pet.level || 1, wear: d.pet.wear || '' } } };
+        d.pet.food = Math.max(d.pet.food || 0, sp.food || 0);
+        for (const [k, v] of Object.entries(sp.list || {})) { const m = d.pet.list[k]; if (!m || v.level > m.level || (v.level === m.level && v.xp > m.xp)) d.pet.list[k] = { ...v }; }
+      }
     }
     save();
     return { added, merged };
