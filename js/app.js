@@ -182,6 +182,7 @@
           <a class="bm drill" href="#/drill"><span>⚡</span><b>계산 연습</b><small>1분 동안 빠르게!</small></a>
         </nav>
         ${MT.ev.homeCard()}
+        <a class="card contest-card" href="#/contest"><span class="mc-icon">🧠</span><span class="mc-body"><b>경시·추론 문제</b><small>최상위보다 어려운 대회 문제 · 논리, 경우의 수, 규칙 찾기</small></span><span class="go">▶</span></a>
         ${recoCard()}
         ${goalCard()}
         <h2 class="sec-title">다른 학년</h2>
@@ -193,6 +194,7 @@
           <a href="#/report">📊<span>학습 리포트</span></a>
           <a href="#/pet">🐣<span>내 캐릭터</span></a>
           <a href="#/mission">🎯<span>미션·이벤트</span></a>
+          <a href="#/contest">🧠<span>경시·추론</span></a>
           <a href="#/battle">⚔️<span>둘이서 대결</span></a>
           <a href="#/family">👨‍👩‍👧<span>가족 순위</span></a>
           <a href="#/print">🖨️<span>학습지 인쇄</span></a>
@@ -246,6 +248,7 @@
               <span class="t-icon">${t.icon}</span><b>${t.name}</b><small>${t.desc}</small>${stars(st[id + t.key] || 0)}
             </a>`).join('')}
         </div>
+        <p class="contest-tip">👑 최상위도 쉽다면? <a class="link" href="#/contest">🧠 경시·추론 문제</a>에 도전해 보세요.</p>
         <a class="menu-btn exam wide" href="#/unit/${id}/exam"><span>📋</span>단원 평가<small>10문제 · 힌트 없이 실력 확인${S.data().exams[id] ? ` · 최고 ${S.data().exams[id].best}점` : ''}</small></a>
       </main>`;
   }
@@ -419,7 +422,7 @@
         done(false);
         $('#fbTop').innerHTML = '';
         fb(`<div class="fb sol"><div class="fb-title">💪 괜찮아요! 같이 풀어 봐요.</div>${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div>
-          ${p.fromWrong ? '' : '<p class="note-saved">📝 오답노트에 저장했어요.</p>'}${nextBtn()}</div>`);
+          ${p.fromWrong || !p.uid ? '' : '<p class="note-saved">📝 오답노트에 저장했어요.</p>'}${nextBtn()}</div>`);
       }
     }
 
@@ -520,6 +523,42 @@
           <div class="row wrap-row"><button class="btn primary" id="again">🔁 다시 풀기</button><a class="btn" href="#/unit/${id}/learn/0">📖 개념 다시 보기</a><a class="btn ghost" href="#/unit/${id}">단원으로</a></div></section>`;
       },
       again: () => viewPractice(id, tier),
+    });
+  }
+
+  // ---------- 경시·추론 ----------
+  function viewContest(band) {
+    const d = S.data(), best = (d.contest = d.contest || {}), B = MT.contest.BANDS, me = S.me();
+    if (!B[band]) {
+      const cats = [...new Set(MT.contest.BANK.map(b => b.cat))];
+      $app.innerHTML = header('🧠 경시·추론 문제', '#/') + `
+        <main class="wrap">
+          <section class="card unit-intro"><div class="big-icon">🧠</div><h2>경시대회·추론 문제</h2>
+            <p>👑 최상위보다 한 단계 더 어려운 문제예요. 단원과 상관없이 <b>깊이 생각하는 힘</b>을 길러요. 한 판에 10문제, 한 번에 맞히면 먹이 2개!</p>
+            <div class="chips">${cats.map(c => `<span class="chip">${c}</span>`).join('')}</div></section>
+          <div class="contest-bands">${Object.entries(B).map(([k, b]) => `<a class="tier ${k === 'lo' ? 'deep' : 'top'}${me && ((k === 'lo' && me.grade <= 4) || (k === 'hi' && me.grade >= 5)) ? ' mine' : ''}" href="#/contest/${k}"><span class="t-icon">${b.icon}</span><b>${b.name}</b><small>${MT.contest.BANK.filter(x => x.bands.includes(k)).length}가지 문제 유형</small><small>${best[k] ? `최고 ${best[k]}점` : '아직 안 풀었어요'}</small></a>`).join('')}</div>
+          <p class="caption">문제는 풀 때마다 새로 만들어져요. 조건에 맞는 답이 하나뿐인지 컴퓨터가 모든 경우를 따져 확인한 문제만 나와요. 연습장(✏️)을 펴고 차근차근 풀어 보세요.</p>
+        </main>`;
+      return;
+    }
+    const list = MT.contest.round(band);
+    runQuiz({
+      title: `🧠 경시·추론 · ${B[band].name}`, back: '#/contest', total: list.length,
+      next: i => list[i],
+      tag: p => p.cat,
+      onDone: (p, firstTry) => { if (firstTry) { S.data().pet.food += 2; S.save(); } },
+      finish: rs => {
+        const score = Math.round(scoreOf(rs) * 10), s = starOf(scoreOf(rs), list.length), isBest = score > (best[band] || 0);
+        if (isBest) best[band] = score;
+        S.save();
+        MT.ev.bump('contest');
+        if (score >= 90) setTimeout(MT.fx.celebrate, 200);
+        return `<section class="card result"><div class="big-emoji">🧠</div><h2>${score}점! ${stars(s)}</h2>
+          <p>${list.length}문제 중 <b>${rs.filter(r => r > 0).length}</b>문제를 맞혔어요.${isBest ? ' 🎉 <b>최고 기록!</b>' : ` (최고 ${best[band]}점)`}</p>
+          <p class="caption">경시 문제는 어른도 어려워해요. 틀린 문제는 풀이를 천천히 다시 읽어 보세요.</p>
+          <div class="row wrap-row"><button class="btn primary" id="again">🔁 새 문제로 다시</button><a class="btn ghost" href="#/contest">목록으로</a></div></section>`;
+      },
+      again: () => viewContest(band),
     });
   }
 
@@ -1031,6 +1070,7 @@
     if (MT.routes[h[0]]) return MT.routes[h[0]](h);
     switch (h[0]) {
       case 'grade': return viewGrade(+h[1]);
+      case 'contest': return viewContest(h[1]);
       case 'unit':
         if (h[2] === 'learn') return viewLearn(h[1], +(h[3] || 0));
         if (h[2] === 'practice') return viewPractice(h[1], h[3] || 'normal');
@@ -1054,6 +1094,8 @@
   // ---------- 숫자 뒤 조사 고치기: "8를" → "8을", "분수 + 은/는"도 분자를 보고 고친다 ----------
   const PAIRS = { 을: '을/를', 를: '을/를', 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' };
   const JOSA_RE = /(\d+(?:\.\d+)?)(을|를|이|가|은|는|과|와)(?=[\s.,!?)·:…]|$)/g;
+  // 숫자 뒤 '로/으로': 끝자리가 0(십·백…), 3(삼), 6(육)이면 '으로'
+  const RO_RE = /(\d+(?:\.\d+)?)(으로|로)(?=[\s.,!?)·:…]|$)/g;
   const LEAD_RE = /^(을|를|이|가|은|는|과|와)(?=[\s.,!?)·:…]|$)/;
   function fixJosa(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -1061,7 +1103,7 @@
     while (w.nextNode()) nodes.push(w.currentNode);
     for (const t of nodes) {
       if (t.parentElement && t.parentElement.closest('svg, textarea, pre')) continue;
-      let v = t.nodeValue.replace(JOSA_RE, (m, n, pt) => MT.j(n, PAIRS[pt]));
+      let v = t.nodeValue.replace(JOSA_RE, (m, n, pt) => MT.j(n, PAIRS[pt])).replace(RO_RE, (m, n) => n + (/[036]$/.test(n) ? '으로' : '로'));
       const prev = t.previousSibling, lead = v.match(LEAD_RE);
       if (lead && prev && prev.nodeType === 1 && prev.classList.contains('frac')) {
         const n = (prev.querySelector('.fn') || {}).textContent;

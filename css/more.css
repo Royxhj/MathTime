@@ -158,3 +158,17 @@ pre.reports { white-space: pre-wrap; font-family: inherit; font-size: 14px; back
 .pet-big.aura2 { filter: drop-shadow(0 0 10px #ff6b6b) drop-shadow(0 0 18px #4dabf7); animation: hue 4s linear infinite; }
 @keyframes hue { to { filter: drop-shadow(0 0 10px #ff6b6b) drop-shadow(0 0 18px #4dabf7) hue-rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .treasure .t-box, .pet-big.aura2 { animation: none; } }
+/* 경시·추론 */
+.contest-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 12px 0; color: var(--ink); text-decoration: none; border: 3px solid #9775fa; background: linear-gradient(90deg, var(--card), rgba(151, 117, 250, .12)); }
+.contest-card .mc-icon { font-size: 36px; }
+.contest-card .mc-body { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.contest-card small { color: var(--sub); font-size: 14px; }
+.contest-card .go { font-size: 20px; color: #7048e8; }
+.contest-bands { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+.contest-bands .tier small { display: block !important; }
+.contest-bands .tier.mine { box-shadow: 0 0 0 4px rgba(112, 72, 232, .35), 0 4px 0 var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+.chip { background: #f3f0ff; color: #5f3dc4; border-radius: 999px; padding: 4px 10px; font-size: 14px; font-weight: 700; }
+.contest-tip { text-align: center; color: var(--sub); margin: 10px 0 4px; }
+.mgrid { border-collapse: collapse; margin: 12px auto; }
+.mgrid td { width: 52px; height: 52px; border: 3px solid #868e96; text-align: center; font-size: 22px; font-weight: 800; background: var(--card); }
