@@ -8,16 +8,19 @@
   const AVATARS = ['🦉', '🐰', '🐻', '🐯', '🦊', '🐼', '🐸', '🐧', '🦄', '🐬', '🐱', '🐶'];
   const TIERS = {
     basic: { name: '기본', icon: '🌱', lv: [[0, 1], [0, 1], [1, 2], [1, 2], [2, 3]], key: '@b', desc: '쉬운 문제로 개념 익히기' },
-    normal: { name: '실력', icon: '⭐', lv: [[1, 2], [2, 3], [3, 4], [3, 4, 'H'], ['H']], key: '', desc: '교과서 수준 + 응용 1~2문제' },
-    hard: { name: '도전', icon: '🏆', lv: [['H'], ['H'], ['H', 'C'], ['H'], ['H', 'C']], key: '@h', desc: '여러 단계로 푸는 어려운 문제' },
+    normal: { name: '실력', icon: '⭐', lv: [[1, 2], [2, 3], [3, 4], [3, 4], [4, 'C']], key: '', desc: '교과서 수준 문제' },
+    hard: { name: '도전', icon: '🏆', lv: [[3, 4], [4, 'C'], ['C', 'H'], ['C', 'H'], ['H']], key: '@h', desc: '응용 문제에 도전' },
+    deep: { name: '심화', icon: '🔥', lv: [['H'], ['H'], ['H'], ['H', 'T'], ['H', 'T']], key: '@d', desc: '여러 단계로 푸는 어려운 문제' },
+    top: { name: '최상위', icon: '👑', lv: [['T'], ['T', 'H'], ['T'], ['T', 'H'], ['T']], key: '@t', desc: '깊이 생각해야 하는 최고 난도' },
   };
 
   // ---------- 문제 만들기: 난이도 고르기 + 같은 문제 반복 막기 ----------
-  // spec: 0~4(단원 기본 단계), 'H'(어려운 문제 은행), 'C'(도전 문제), 또는 그 배열(무작위로 하나)
+  // spec: 0~4(단원 기본 단계), 'H'(심화 문제 은행), 'T'(최상위 문제 은행), 'C'(도전 문제), 또는 그 배열(무작위로 하나)
   function genFor(id, spec) {
     const def = MT.units[id], s = Array.isArray(spec) ? MT.pick(spec) : spec;
     if (s === 'C') return MT.challenge[id] ? MT.challenge[id]() : def.problem(4);
-    if (s === 'H') {
+    if (s === 'T' && MT.top && MT.top[id] && MT.top[id].length) return MT.pick(MT.top[id])();
+    if (s === 'H' || s === 'T') {
       const bank = (MT.hard[id] || []).concat(MT.challenge[id] ? [MT.challenge[id]] : []);
       return bank.length ? MT.pick(bank)() : def.problem(4);
     }
@@ -215,7 +218,7 @@
               <a class="unit-card" href="#/unit/${u.id}" style="--c:${g.color}">
                 <span class="u-icon">${u.icon}</span>
                 <span class="u-title">${u.title}</span>
-                <span class="u-stars">${stars(st[u.id] || 0)}${st[u.id + '@h'] >= 3 ? ' <span title="도전 성공">🏆</span>' : ''}</span>
+                <span class="u-stars">${stars(st[u.id] || 0)}${st[u.id + '@t'] >= 3 ? ' <span title="최상위 성공">👑</span>' : st[u.id + '@d'] >= 3 ? ' <span title="심화 성공">🔥</span>' : st[u.id + '@h'] >= 3 ? ' <span title="도전 성공">🏆</span>' : ''}</span>
               </a>`).join('')}
           </div>`).join('')}
       </main>`;
@@ -508,7 +511,7 @@
         if (s === 3) setTimeout(MT.fx.celebrate, 200);
         return `<section class="card result"><div class="big-stars">${stars(s)}</div><h2>${MSG[s]}</h2>
           <p>${ROUND}문제 중 <b>${rs.filter(r => r > 0).length}</b>문제를 맞혔어요!</p>
-          ${s === 3 && tier !== 'hard' ? `<p>다음 단계 <a class="link" href="#/unit/${id}/practice/${tier === 'basic' ? 'normal' : 'hard'}">${tier === 'basic' ? '⭐ 실력' : '🏆 도전'}</a>에 도전해 볼까요?</p>` : ''}
+          ${(() => { const ks = Object.keys(TIERS), nk = ks[ks.indexOf(tier) + 1]; return s === 3 && nk ? `<p>다음 단계 <a class="link" href="#/unit/${id}/practice/${nk}">${TIERS[nk].icon} ${TIERS[nk].name}</a>에 도전해 볼까요?</p>` : ''; })()}
           <div class="row wrap-row"><button class="btn primary" id="again">🔁 다시 풀기</button><a class="btn" href="#/unit/${id}/learn/0">📖 개념 다시 보기</a><a class="btn ghost" href="#/unit/${id}">단원으로</a></div></section>`;
       },
       again: () => viewPractice(id, tier),
@@ -915,7 +918,7 @@
     const def = MT.units[id], inf = info(id);
     if (!def || !inf) return viewHome();
     const round = new Set();
-    const list = [[1, 2], [2, 3], [2, 3], [3, 4], [3, 4], [3, 4], ['H'], ['H'], ['H'], ['H', 'C']].map(spec => freshProblem(id, spec, round));
+    const list = [[1, 2], [2, 3], [2, 3], [3, 4], [3, 4], [3, 4, 'C'], ['C', 'H'], ['H'], ['H'], ['H', 'T']].map(spec => freshProblem(id, spec, round));
     runExam({ title: `📋 ${inf.u.title} 단원 평가`, back: `#/unit/${id}`, key: id, list, again: () => viewUnitExam(id) });
   }
   function viewSemExam(code) {

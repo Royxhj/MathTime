@@ -167,3 +167,7 @@
 
 /* 메모장이 열려 있을 때 아래까지 스크롤할 수 있게 */
 body.scratch-open { padding-bottom: 48vh; }
+.tiers { grid-template-columns: repeat(5, 1fr); }
+.tier.deep { border-color: #ff922b; }
+.tier.top { border-color: #9775fa; background: linear-gradient(180deg, var(--card), rgba(151, 117, 250, .08)); }
+@media (max-width: 720px) { .tiers { grid-template-columns: repeat(5, 1fr); gap: 6px; } .tier { padding: 10px 2px; } .tier .t-icon { font-size: 26px; } .tier b { font-size: 15px; } .tier small { display: none; } }
