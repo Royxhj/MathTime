@@ -3,7 +3,7 @@ MT.store = (() => {
   const KEY = 'mathtime-v2';
   const OLD_KEY = 'mathtime-progress-v1';
   const WRONG_MAX = 60;
-  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, active: 'bird', list: {} }, seen: {} });
+  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, active: 'bird', list: {}, owned: [] }, seen: {}, ev: {} });
 
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -135,7 +135,8 @@ MT.store = (() => {
     const data = {};
     for (const [id, d] of Object.entries(x.data || {})) {
       if (!d || typeof d !== 'object') continue;
-      if (d.pet) { d.pet.wear = noTags(d.pet.wear); for (const v of Object.values(d.pet.list || {})) if (v) v.wear = noTags(v.wear); if (d.pet.active) d.pet.active = noTags(d.pet.active).replace(/[^\w]/g, ''); }
+      d.ev = d.ev && d.ev.att ? { att: { last: String(d.ev.att.last || '').replace(/[^\d-]/g, '').slice(0, 10), run: Math.max(0, Math.min(7, +d.ev.att.run || 0)) } } : {};
+      if (d.pet) { d.pet.wear = noTags(d.pet.wear); for (const v of Object.values(d.pet.list || {})) if (v) v.wear = noTags(v.wear); d.pet.owned = (Array.isArray(d.pet.owned) ? d.pet.owned : []).map(noTags).slice(0, 40); if (d.pet.active) d.pet.active = noTags(d.pet.active).replace(/[^\w]/g, ''); }
       for (const w of d.wrong || []) if (w && w.p) for (const k of ['q', 'pic', 'hint', 'answerText']) w.p[k] = safeHtml(w.p[k]);
       for (const w of d.wrong || []) if (w && w.p) { w.p.steps = (w.p.steps || []).map(safeHtml); w.p.choices = w.p.choices && w.p.choices.map(safeHtml); w.id = noTags(w.id).replace(/[^\w-]/g, ''); }
       data[noTags(id).replace(/[^\w-]/g, '')] = d;
@@ -182,6 +183,7 @@ MT.store = (() => {
         const sp = src.pet.list ? src.pet : { food: src.pet.food || 0, list: { bird: { xp: src.pet.xp || 0, level: src.pet.level || 1, wear: src.pet.wear || '' } } };
         if (!d.pet.list) d.pet = { food: d.pet.food || 0, active: 'bird', list: { bird: { xp: d.pet.xp || 0, level: d.pet.level || 1, wear: d.pet.wear || '' } } };
         d.pet.food = Math.max(d.pet.food || 0, sp.food || 0);
+        d.pet.owned = [...new Set([...(d.pet.owned || []), ...(sp.owned || [])])];
         for (const [k, v] of Object.entries(sp.list || {})) { const m = d.pet.list[k]; if (!m || v.level > m.level || (v.level === m.level && v.xp > m.xp)) d.pet.list[k] = { ...v }; }
       }
     }

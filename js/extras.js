@@ -241,7 +241,16 @@
     frog: { name: '개구리', stages: ['🫧 개구리 알', '🐟 올챙이', '🐸 아기 개구리', '🐸🪷 연잎 개구리', '🐸⭐ 점프 왕 개구리', '🐸👑 개구리 임금님'] },
     horse: { name: '말', stages: ['🥚 반짝이 알', '🐴 망아지', '🐎 말', '🦄 유니콘', '🐲 아기 용', '🐉 용'] },
   };
-  const ITEMS = [[2, '🎀', '리본'], [3, '🧢', '모자'], [5, '🕶️', '선글라스'], [6, '🎓', '학사모'], [8, '👑', '왕관'], [12, '🪄', '요술봉']];
+  // 레벨 아이템: 지금 캐릭터의 레벨이 되면 열린다
+  const ITEMS = [[2, '🎀', '리본'], [3, '🧢', '모자'], [4, '🌸', '꽃핀'], [5, '🕶️', '선글라스'], [6, '🎓', '학사모'], [7, '🧣', '목도리'], [8, '👑', '왕관'], [9, '🎒', '가방'],
+    [10, '🎩', '중절모'], [11, '⚽', '축구공'], [12, '🪄', '요술봉'], [13, '🎧', '헤드폰'], [14, '🏅', '메달'], [15, '🎸', '기타'], [16, '🛹', '스케이트보드'], [18, '🔭', '망원경'],
+    [20, '🚀', '로켓'], [22, '🌈', '무지개'], [25, '💎', '보석'], [30, '🏆', '트로피'], [35, '🪐', '행성'], [40, '🌟', '큰 별']];
+  // 보물 아이템: 미션 보물 상자와 7일 출석으로 모은다. 모든 캐릭터가 함께 쓴다
+  const TREASURE = [['🍦', '아이스크림'], ['🍩', '도넛'], ['🎈', '풍선'], ['🧸', '곰 인형'], ['🪁', '연'], ['🎨', '팔레트'], ['📚', '책 더미'], ['🧩', '퍼즐'], ['🎲', '주사위'], ['🪀', '요요'],
+    ['🍀', '네잎클로버'], ['🍉', '수박'], ['🧁', '컵케이크'], ['🎃', '호박'], ['⛄', '눈사람'], ['🎄', '트리'], ['🪅', '피냐타'], ['🔮', '수정 구슬'], ['🌙', '달'], ['🎠', '회전목마']];
+  const giveTreasure = () => { const box = petBox(), own = (box.owned = box.owned || []), left = TREASURE.filter(t => !own.includes(t[0])); if (!left.length) return null; const t = MT.pick(left); own.push(t[0]); S.save(); return t; };
+  const canWear = (pet, e) => !e || ITEMS.some(([lv, x]) => x === e && pet.level >= lv) || (petBox().owned || []).includes(e);
+  const aura = lv => (lv >= 30 ? ' aura2' : lv >= 20 ? ' aura1' : '');
   const need = lv => lv * 30;
   // '로/으로': 받침이 없거나 ㄹ 받침이면 '로'
   const ro = w => { const c = w.charCodeAt(w.length - 1) - 0xac00, b = c >= 0 && c < 11172 ? c % 28 : 0; return w + (b === 0 || b === 8 ? '로' : '으로'); };
@@ -250,6 +259,7 @@
   // 먹이는 모든 캐릭터가 함께 쓰고, 레벨·경험치·꾸미기는 캐릭터마다 따로
   const petBox = () => { const d = S.data(); d.pet = d.pet || { food: 0, active: 'bird', list: {} }; d.pet.list = d.pet.list || {}; return d.pet; };
   const petOf = kind => { const box = petBox(), k = kind || box.active || 'bird'; return (box.list[k] = box.list[k] || { xp: 0, level: 1, wear: '' }); };
+  MT.petApi = { box: () => petBox(), pet: () => petOf(), giveTreasure, TREASURE };
   MT.petChip = () => { const box = petBox(), pet = petOf(), st = stage(box.active, pet.level); return `<a class="pet-chip" href="#/pet" aria-label="내 캐릭터">${st.e}${pet.wear || ''}<small>Lv.${pet.level}</small></a>`; };
   MT.routes.pet = () => {
     const box = petBox();
@@ -258,21 +268,26 @@
       U().app.innerHTML = U().header('🐣 내 캐릭터', '#/') + `
         <main class="wrap">
           <section class="card result pet">
-            <div class="pet-big">${st.e}<span class="pet-wear">${pet.wear || ''}</span></div>
+            <div class="pet-big${aura(pet.level)}">${st.e}<span class="pet-wear">${pet.wear || ''}</span></div>
             <h2>${st.name} · Lv.${pet.level}</h2>
             <div class="g-line"><span>경험치 ${pet.xp} / ${need(pet.level)}</span><div class="pbar"><div style="width:${(pet.xp / need(pet.level)) * 100}%"></div></div></div>
             <p>🍎 먹이 <b>${box.food}</b>개 ${nx ? `· Lv.${nx.lv}${MT.p(nx.lv, '이/가')} 되면 ${nx.e} ${ro(nx.name)} 자라요` : '· 가장 크게 자랐어요!'}</p>
             <p class="f-err">${msg}</p>
             <div class="row wrap-row"><button class="btn primary" id="feed1" ${box.food ? '' : 'disabled'}>🍎 먹이 1개 주기</button><button class="btn" id="feedAll" ${box.food > 1 ? '' : 'disabled'}>🍎 모두 주기</button></div>
+            ${pet.level < 20 ? `<p class="caption">Lv.20이 되면 ✨ 반짝이는 빛, Lv.30이 되면 🌈 무지갯빛이 생겨요.</p>` : ''}
+            <a class="btn ghost" href="#/mission">🎯 미션하고 먹이 더 받기</a>
             <p class="caption">문제를 한 번에 맞히면 먹이 1개, 계산 연습 5개마다 1개, 평가 20점마다 1개를 받아요. 먹이는 모든 캐릭터가 함께 써요.</p>
           </section>
           <h2 class="sec-title">🔄 캐릭터 바꾸기</h2>
           <p class="lead">캐릭터마다 레벨이 따로 저장돼요. 바꿔도 키운 레벨은 그대로 남아 있어요.</p>
           <div class="kinds">${Object.entries(KINDS).map(([k, v]) => { const pp = box.list[k], lv = pp ? pp.level : 1, s2 = stage(k, lv);
             return `<button class="kind${k === kind ? ' on' : ''}" data-kind="${k}"><span>${s2.e}</span><b>${v.name}</b><small>${pp ? `Lv.${lv} · ${s2.name}` : '처음부터'}</small></button>`; }).join('')}</div>
-          <h2 class="sec-title">🎁 꾸미기</h2>
-          <div class="items">${ITEMS.map(([lv, e, n]) => `<button class="item${pet.wear === e ? ' on' : ''}" data-e="${e}" ${pet.level >= lv ? '' : 'disabled'}><span>${pet.level >= lv ? e : '🔒'}</span><small>${pet.level >= lv ? n : `Lv.${lv}`}</small></button>`).join('')}
-            <button class="item${pet.wear ? '' : ' on'}" data-e=""><span>🚫</span><small>벗기</small></button></div>
+          <h2 class="sec-title">🎁 레벨 아이템 <small class="cnt">${ITEMS.filter(([lv]) => pet.level >= lv).length} / ${ITEMS.length}</small></h2>
+          <p class="lead">지금 캐릭터의 레벨이 오르면 하나씩 열려요.</p>
+          <div class="items"><button class="item${pet.wear ? '' : ' on'}" data-e=""><span>🚫</span><small>벗기</small></button>${ITEMS.map(([lv, e, n]) => `<button class="item${pet.wear === e ? ' on' : ''}" data-e="${e}" ${pet.level >= lv ? '' : 'disabled'}><span>${pet.level >= lv ? e : '🔒'}</span><small>${pet.level >= lv ? n : `Lv.${lv}`}</small></button>`).join('')}</div>
+          <h2 class="sec-title">💎 보물 아이템 <small class="cnt">${(box.owned || []).length} / ${TREASURE.length}</small></h2>
+          <p class="lead">오늘의 미션을 모두 끝내고 보물 상자를 열거나, 7일 동안 출석하면 하나씩 모여요. 모든 캐릭터가 함께 써요.</p>
+          <div class="items">${TREASURE.map(([e, n]) => { const has = (box.owned || []).includes(e); return `<button class="item${pet.wear === e ? ' on' : ''}" data-e="${e}" ${has ? '' : 'disabled'}><span>${has ? e : '❓'}</span><small>${has ? n : '???'}</small></button>`; }).join('')}</div>
         </main>`;
       const feed = n => {
         const before = pet.level, beforeStage = stage(kind, before).e;
@@ -287,7 +302,7 @@
       };
       $('#feed1').onclick = () => feed(1);
       $('#feedAll').onclick = () => feed(box.food);
-      U().app.querySelectorAll('[data-e]').forEach(b => (b.onclick = () => { pet.wear = b.dataset.e; S.save(); draw(); }));
+      U().app.querySelectorAll('[data-e]').forEach(b => (b.onclick = () => { if (!canWear(pet, b.dataset.e)) return; pet.wear = b.dataset.e; S.save(); draw(); }));
       U().app.querySelectorAll('[data-kind]').forEach(b => (b.onclick = () => {
         if (b.dataset.kind === kind) return;
         box.active = b.dataset.kind;

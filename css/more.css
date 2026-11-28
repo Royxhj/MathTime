@@ -120,3 +120,41 @@ pre.reports { white-space: pre-wrap; font-family: inherit; font-size: 14px; back
 .kind b { font-size: 15px; }
 .kind small { font-size: 12px; color: var(--muted, #666); }
 .kind.on { border-color: var(--primary); background: var(--soft, var(--card)); }
+/* 미션·이벤트 */
+.mission-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 12px 0; color: var(--ink); text-decoration: none; border: 3px solid #ffd43b; }
+.mission-card .mc-icon { font-size: 36px; }
+.mission-card .mc-body { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mission-card small { color: var(--sub); font-size: 14px; }
+.mc-dot { display: inline-block; background: #fa5252; color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 13px; font-weight: 800; }
+.mission-card .pbar, .mission .pbar { display: block; height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.mission-card .pbar span, .mission .pbar span { display: block; height: 100%; background: linear-gradient(90deg, #ffd43b, #ff922b); border-radius: 999px; }
+.sec-title .cnt { font-size: 14px; color: var(--sub); font-weight: 700; margin-left: 6px; }
+.att { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.att-day { display: flex; flex-direction: column; align-items: center; padding: 8px 2px; border-radius: 12px; background: var(--bg); border: 2px solid var(--line); }
+.att-day span { font-size: 24px; }
+.att-day b { font-size: 13px; }
+.att-day small { font-size: 12px; color: var(--sub); }
+.att-day.on { background: #fff3bf; border-color: #fab005; color: #5c3c00; }
+.att-day.on small { color: #5c3c00; }
+.missions { display: grid; gap: 10px; }
+.mission { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.mission .m-text { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mission .m-text small { color: var(--sub); }
+.mission.done { border: 3px solid #69db7c; }
+.m-got { font-weight: 800; color: #2b8a3e; white-space: nowrap; }
+.treasure { display: flex; align-items: center; gap: 12px; padding: 14px; margin-top: 12px; border: 3px dashed #cc5de8; }
+.treasure > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.treasure small { color: var(--sub); }
+.treasure .t-box { font-size: 42px; }
+.treasure:not(.opened) .t-box { animation: wiggle 1.6s ease-in-out infinite; }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(-10deg); } 20% { transform: rotate(10deg); } 30% { transform: rotate(0); } }
+.events { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; }
+.events li { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: 16px; padding: 12px 14px; box-shadow: 0 3px 0 var(--line); opacity: .65; }
+.events li.on { opacity: 1; }
+.events li > span { font-size: 30px; }
+.events li div { display: flex; flex-direction: column; gap: 2px; }
+.events small { color: var(--sub); }
+.pet-big.aura1 { filter: drop-shadow(0 0 12px #ffd43b); }
+.pet-big.aura2 { filter: drop-shadow(0 0 10px #ff6b6b) drop-shadow(0 0 18px #4dabf7); animation: hue 4s linear infinite; }
+@keyframes hue { to { filter: drop-shadow(0 0 10px #ff6b6b) drop-shadow(0 0 18px #4dabf7) hue-rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .treasure .t-box, .pet-big.aura2 { animation: none; } }

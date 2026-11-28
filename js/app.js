@@ -181,6 +181,7 @@
           <a class="bm mine" href="#/grade/${me.grade}" style="--c:${g ? g.color : '#ff8787'}"><span>${g ? g.icon : '📚'}</span><b>${me.grade}학년 공부하기</b><small>개념 배우기 · 문제 풀기</small></a>
           <a class="bm drill" href="#/drill"><span>⚡</span><b>계산 연습</b><small>1분 동안 빠르게!</small></a>
         </nav>
+        ${MT.ev.homeCard()}
         ${recoCard()}
         ${goalCard()}
         <h2 class="sec-title">다른 학년</h2>
@@ -191,6 +192,7 @@
           <a href="#/badges">🏅<span>배지 ${badgeN}/${MT.badges.LIST.length}</span></a>
           <a href="#/report">📊<span>학습 리포트</span></a>
           <a href="#/pet">🐣<span>내 캐릭터</span></a>
+          <a href="#/mission">🎯<span>미션·이벤트</span></a>
           <a href="#/battle">⚔️<span>둘이서 대결</span></a>
           <a href="#/family">👨‍👩‍👧<span>가족 순위</span></a>
           <a href="#/print">🖨️<span>학습지 인쇄</span></a>
@@ -271,6 +273,7 @@
       </main>`;
     $('#speak').onclick = () => speakEl($('#slide'));
     $('#flag').onclick = () => MT.extra.flagSlide(id, i, slide.title);
+    if (i === n - 1) { const k = `${id}`, ev = MT.ev.today(); ev.learned = ev.learned || []; if (!ev.learned.includes(k)) { ev.learned.push(k); MT.ev.bump('learn'); } }
     MT.mountWidgets($('#slide'));
     window.scrollTo(0, 0);
   }
@@ -508,6 +511,8 @@
       finish: rs => {
         const s = starOf(scoreOf(rs), ROUND);
         S.setStars(id + t.key, s);
+        if (s === 3) MT.ev.bump('star3');
+        if (tier === 'deep' || tier === 'top') MT.ev.bump('deep');
         if (s === 3) setTimeout(MT.fx.celebrate, 200);
         return `<section class="card result"><div class="big-stars">${stars(s)}</div><h2>${MSG[s]}</h2>
           <p>${ROUND}문제 중 <b>${rs.filter(r => r > 0).length}</b>문제를 맞혔어요!</p>
@@ -540,6 +545,7 @@
       finish: rs => {
         S.data().todayDone[S.dayKey()] = true;
         S.save();
+        MT.ev.bump('today');
         const s = starOf(scoreOf(rs), list.length);
         return `<section class="card result"><div class="big-emoji">☀️</div><h2>오늘의 학습 끝! ${stars(s)}</h2>
           <p>${list.length}문제 중 <b>${rs.filter(r => r > 0).length}</b>문제를 맞혔어요. 🔥 ${S.streak()}일 연속 공부 중!</p>
@@ -1021,6 +1027,7 @@
     const h = location.hash.replace(/^#\/?/, '').split('/');
     if (!S.me() && h[0] !== 'profile') return viewProfileForm();
     if (MT.extra.guard(h)) return;
+    if (h[0] !== 'profile') MT.ev.checkIn();
     if (MT.routes[h[0]]) return MT.routes[h[0]](h);
     switch (h[0]) {
       case 'grade': return viewGrade(+h[1]);
