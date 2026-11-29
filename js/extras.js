@@ -280,6 +280,57 @@
   const petOf = kind => { const box = petBox(), k = kind || box.active || 'bird'; return (box.list[k] = box.list[k] || { xp: 0, level: 1, wear: '' }); };
   MT.petApi = { box: () => petBox(), pet: () => petOf(), giveTreasure, TREASURE };
   MT.petChip = () => { const box = petBox(), pet = petOf(), st = stage(box.active, pet.level); return `<a class="pet-chip${scene(st.i)}" href="#/pet" aria-label="내 캐릭터"><span>${st.main}${st.deco ? `<i>${st.deco}</i>` : ''}${pet.wear || ''}</span><small>Lv.${pet.level}</small></a>`; };
+  // 레벨별 미리 보기. 보기만 하고 저장된 기록은 바꾸지 않는다
+  const PV_MAX = LAST + 20;
+  const ICONS = { bird: '🐥', dino: '🦖', cat: '🐱', dog: '🐶', sea: '🐬', plant: '🌱', bug: '🦋', frog: '🐸', horse: '🦄' };
+  function openPreview(startKind, startLv) {
+    if ($('.pv')) return;
+    const box = petBox(), dlg = document.createElement('dialog'), back = document.activeElement;
+    let kind = startKind, lv = startLv;
+    const mine = () => box.list[kind] || { xp: 0, level: 1, wear: '' };
+    dlg.className = 'pv';
+    dlg.setAttribute('aria-label', '레벨별 미리 보기');
+    dlg.innerHTML = `
+      <div class="pv-head"><b>👀 레벨별 미리 보기</b><button class="icon-btn" id="pvClose" aria-label="닫기">✕</button></div>
+      <div class="pv-kinds">${Object.entries(KINDS).map(([k, v]) => `<button data-pk="${k}" aria-label="${v.name}">${ICONS[k] || stageAt(k, 5).main}</button>`).join('')}</div>
+      <div id="pvPic"></div>
+      <div class="pv-level"><button class="btn" id="pvPrev" aria-label="이전 모습">◀</button><b id="pvLv"></b><button class="btn" id="pvNext" aria-label="다음 모습">▶</button></div>
+      <input type="range" id="pvRange" min="1" max="${PV_MAX}" step="1" aria-label="미리 볼 레벨">
+      <div id="pvInfo" aria-live="polite"></div>`;
+    U().app.append(dlg);
+    const q = sel => dlg.querySelector(sel);
+    const show = () => {
+      const me = mine(), st = stage(kind, lv), stars = starsOf(lv), items = ITEMS.filter(([l]) => l === lv);
+      // 지금 레벨에서 그 레벨까지 필요한 먹이 (먹이 1개 = 경험치 10)
+      let xp = -me.xp;
+      for (let l = me.level; l < lv; l++) xp += need(l);
+      q('#pvPic').innerHTML = petPic(st, { level: lv, wear: me.wear });
+      q('#pvLv').textContent = `Lv.${lv}`;
+      q('#pvRange').value = lv;
+      q('#pvRange').setAttribute('aria-valuetext', `레벨 ${lv}, ${st.name}`);
+      q('#pvInfo').innerHTML = `<h2>${st.name}</h2>
+        ${stars ? `<p class="legend">⭐ 전설의 별 ${stars}개</p>` : ''}
+        ${items.length ? `<p>🎁 열리는 아이템: ${items.map(([, e, n]) => `${e} ${n}`).join(', ')}</p>` : ''}
+        <p>${lv < me.level ? '✅ 이미 지나온 레벨이에요' : lv === me.level ? '📍 지금 레벨이에요' : `🍎 앞으로 먹이 <b>${MT.fmt(Math.ceil(xp / 10))}</b>개가 더 필요해요`}</p>`;
+      q('#pvPrev').disabled = lv <= 1;
+      q('#pvNext').disabled = lv >= PV_MAX;
+      dlg.querySelectorAll('[data-pk]').forEach(b => { const on = b.dataset.pk === kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    };
+    // ◀ ▶는 모습이나 별이 바뀌는 레벨로 건너뛴다
+    const stops = [...LV, LAST + 10, PV_MAX];
+    q('#pvPrev').onclick = () => { lv = stops.filter(l => l < lv).pop() || 1; show(); };
+    q('#pvNext').onclick = () => { lv = stops.find(l => l > lv) || PV_MAX; show(); };
+    q('#pvRange').oninput = ev => { lv = +ev.target.value; show(); };
+    dlg.querySelectorAll('[data-pk]').forEach(b => (b.onclick = () => { kind = b.dataset.pk; show(); }));
+    // 닫으면 창을 바로 없앤다 (Esc로 닫을 때는 close 이벤트에서)
+    const close = () => { if (!dlg.isConnected) return; if (dlg.open) dlg.close(); dlg.remove(); if (back && back.isConnected) back.focus({ preventScroll: true }); };
+    q('#pvClose').onclick = close;
+    dlg.onclick = ev => { if (ev.target !== dlg) return; const r = dlg.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) close(); };
+    dlg.onclose = close;
+    dlg.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); close(); } };
+    show();
+    dlg.showModal();
+  }
   MT.routes.pet = () => {
     const box = petBox();
     const draw = (msg = '', evo = null) => {
@@ -299,9 +350,10 @@
             <p class="caption">문제를 한 번에 맞히면 먹이 1개, 계산 연습 5개마다 1개, 평가 20점마다 1개를 받아요. 먹이는 모든 캐릭터가 함께 써요.</p>
           </section>
           <h2 class="sec-title">📖 진화 도감 <small class="cnt">${st.i + 1} / ${LV.length}</small></h2>
-          <p class="lead">Lv.${LAST}까지 모습이 계속 바뀌어요. 그다음에는 10레벨마다 전설의 별 ⭐을 받아요.</p>
+          <p class="lead">Lv.${LAST}까지 모습이 계속 바뀌어요. 그다음에는 10레벨마다 전설의 별 ⭐을 받아요. 칸을 누르면 그 레벨의 모습을 미리 볼 수 있어요.</p>
+          <div class="row wrap-row pv-open"><button class="btn primary" id="pvOpen">👀 레벨별 미리 보기</button></div>
           <div class="stages">${LV.map((lv, k) => { const x = stageAt(kind, k), open = k <= st.i, next = k === st.i + 1;
-            return `<div class="stg${open ? scene(k) : next ? ' next' : ' locked'}${k === st.i ? ' on' : ''}"><span${next ? ' class="shadow"' : ''}>${open ? x.e : next ? x.main : '❓'}</span><b>${open ? x.name : next ? '다음 모습' : '???'}</b><small>Lv.${lv}</small></div>`; }).join('')}</div>
+            return `<button data-lv="${lv}" aria-label="Lv.${lv} 미리 보기" class="stg${open ? scene(k) : next ? ' next' : ' locked'}${k === st.i ? ' on' : ''}"><span${next ? ' class="shadow"' : ''}>${open ? x.e : next ? x.main : '❓'}</span><b>${open ? x.name : next ? '다음 모습' : '???'}</b><small>Lv.${lv}</small></button>`; }).join('')}</div>
           <h2 class="sec-title">🔄 캐릭터 바꾸기</h2>
           <p class="lead">캐릭터마다 레벨이 따로 저장돼요. 바꿔도 키운 레벨은 그대로 남아 있어요.</p>
           <div class="kinds">${Object.entries(KINDS).map(([k, v]) => { const pp = box.list[k], lv = pp ? pp.level : 1, s2 = stage(k, lv);
@@ -338,6 +390,8 @@
           else draw(starsOf(pet.level) > oldStars ? `⭐ 전설의 별이 ${starsOf(pet.level)}개가 되었어요!` : `⬆️ Lv.${pet.level}${MT.p(pet.level, '이/가')} 되었어요!`);
         } else draw('냠냠! 😋');
       };
+      $('#pvOpen').onclick = () => openPreview(kind, nx ? nx.lv : pet.level);
+      U().app.querySelectorAll('[data-lv]').forEach(b => (b.onclick = () => openPreview(kind, +b.dataset.lv)));
       $('#feed1').onclick = () => feed(1);
       $('#feedAll').onclick = () => feed(box.food);
       U().app.querySelectorAll('[data-e]').forEach(b => (b.onclick = () => { if (!canWear(pet, b.dataset.e)) return; pet.wear = b.dataset.e; S.save(); draw(); }));
