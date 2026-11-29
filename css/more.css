@@ -239,3 +239,36 @@ pre.reports { white-space: pre-wrap; font-family: inherit; font-size: 14px; back
 #pvInfo h2 { margin: 4px 0; }
 #pvInfo p { margin: 4px 0; }
 @media (max-width: 480px) { .pv-kinds { grid-template-columns: repeat(5, 1fr); } }
+
+/* 직접 그린 캐릭터 (js/petart.js) */
+.petart { display: block; width: 100%; height: auto; overflow: visible; }
+.pet-scene { width: 100%; max-width: 380px; min-height: 250px; overflow: hidden; border-radius: 28px; }
+.pet-scene .pet-big, .sc .pet-big { font-size: 0; width: min(270px, 84%); z-index: 1; padding: 6px 0; }
+.pet-scene .pet-wear { right: auto; left: 10px; top: 10px; z-index: 2; font-size: 30px; line-height: 1; padding: 8px; border-radius: 50%; background: var(--card); box-shadow: 0 3px 0 rgba(0, 0, 0, .15); }
+.pet-scene .pa-wing { transform-box: fill-box; transform-origin: 100% 60%; animation: flap 1.8s ease-in-out infinite; }
+@keyframes flap { 50% { transform: scaleX(.86) rotate(4deg); } }
+.pet-scene .pa-halo { transform-box: fill-box; transform-origin: center; animation: halo 40s linear infinite; }
+@keyframes halo { to { transform: rotate(360deg); } }
+.orbs { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 0 8px; }
+.orbs span { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.orbs i { width: 20px; height: 20px; border-radius: 50%; border: 3px solid #adb5bd; background: var(--bg); }
+.orbs i.on { border-color: #e8590c; background: radial-gradient(circle at 35% 30%, #fff, #ffd43b 40%, #ff922b); box-shadow: 0 0 8px #ffd43b; }
+.orbs i.new { animation: orbpop .9s cubic-bezier(.2, 1.6, .4, 1); }
+.orbs small { font-size: 14px; color: var(--sub); }
+@keyframes orbpop { 0% { transform: scale(0); } 60% { transform: scale(1.7); } }
+.lvup .pet-big { animation: lvup 1s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes lvup { 0% { transform: scale(.8); filter: brightness(2.6); } 45% { transform: scale(1.12) translateY(-12px); filter: brightness(1.5); } 100% { transform: none; filter: none; } }
+.lvup-text { position: absolute; z-index: 3; top: 14px; left: 0; right: 0; text-align: center; font-size: 30px; color: #fff; -webkit-text-stroke: 6px #d9480f; paint-order: stroke fill; opacity: 0; animation: lvtext 1.6s ease-out; pointer-events: none; }
+@keyframes lvtext { 0% { transform: translateY(40px) scale(.5); opacity: 0; } 25%, 75% { transform: none; opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
+.pet-chip span { display: flex; align-items: flex-end; }
+.pet-chip .petart { width: 54px; }
+.kind .petart { width: 76px; }
+.stg .petart { width: 80px; }
+.kind span, .stg span { min-height: 76px; display: flex; align-items: center; justify-content: center; }
+.evo-from .petart { width: 110px; margin: 0 auto; }
+.evo .pet-big { animation: none; }
+.evo .orbs { display: none; }
+.pv-kinds button { padding: 2px; }
+.pv-kinds .petart { width: 40px; margin: 0 auto; }
+@media (prefers-reduced-motion: reduce) { .pet-scene .pa-wing, .pet-scene .pa-halo, .orbs i.new, .lvup .pet-big, .lvup-text { animation: none; } }
+.pv .pet-scene .pet-big { width: 220px; }

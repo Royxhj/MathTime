@@ -228,30 +228,24 @@
   // ======================================================================
   // 🐣 캐릭터 키우기: 문제를 맞히면 먹이를 받고, 먹이를 주면 자란다
   // ======================================================================
-  // 캐릭터 종류: 단계마다 '모양+장식 이름' (장식은 없어도 된다). LV는 단계마다 필요한 레벨. 종류마다 레벨과 꾸미기를 따로 저장한다
+  // LV는 진화 단계마다 필요한 레벨. 그림은 js/petart.js에서 그리고, 종류마다 레벨과 꾸미기를 따로 저장한다
   const LV = [1, 2, 4, 7, 10, 14, 17, 20, 24, 28, 33, 38, 44, 50];
   // 7번째 단계부터 바뀌는 배경(css의 sc0~sc7)에 떠다니는 장식: 숲, 물빛, 노을, 번개, 불꽃, 달밤, 은하, 전설
   const FLOATS = ['🍃', '💧', '✨', '⚡', '🔥', '🌙', '💫', '👑'];
+  // early: 처음 6단계 이름, noun: 직업 앞에 붙는 이름, king: 마지막 단계 이름
   const KINDS = {
-    bird: { name: '새', stages: ['🥚 알', '🐣 아기 새', '🐥 병아리', '🦉 부엉이', '🦅 독수리', '🐉 용',
-      '🦚+🌿 숲의 공작', '🦢+💧 물빛 백조', '🦩+🌅 노을 홍학', '🦅+⚡ 번개 독수리', '🦅+🔥 불꽃 독수리', '🦉+🌙 달빛 부엉이', '🐉+🌌 은하의 용', '🐉+👑 하늘 임금'] },
-    dino: { name: '공룡', stages: ['🥚 공룡 알', '🦎 도마뱀', '🐊 악어', '🦕 초식 공룡', '🦖 티라노사우루스', '🐉 용',
-      '🦕+🌿 숲의 거인', '🐊+💧 물빛 악어', '🦕+🌅 노을 거인', '🦖+⚡ 번개 공룡', '🦖+🔥 불꽃 공룡', '🐲+🌙 달빛 용', '🐉+🌌 은하의 용', '🦖+👑 공룡 임금'] },
-    cat: { name: '고양이', stages: ['🐾 발자국', '🐱 아기 고양이', '🐈 고양이', '🐆 표범', '🦁 사자', '🐯 호랑이',
-      '🐆+🌿 숲의 표범', '🐅+💧 물빛 호랑이', '🦁+🌅 노을 사자', '🐆+⚡ 번개 표범', '🦁+🔥 불꽃 사자', '🐱+🌙 달빛 고양이', '🐯+🌌 은하 호랑이', '🦁+👑 고양이 임금'] },
-    dog: { name: '강아지', stages: ['🐾 발자국', '🐶 아기 강아지', '🐕 강아지', '🦮 안내견', '🐺 늑대', '🦊 여우 왕',
-      '🐕+🌿 숲의 지킴이', '🐩+💧 물빛 강아지', '🦊+🌅 노을 여우', '🐺+⚡ 번개 늑대', '🦊+🔥 불꽃 여우', '🐺+🌙 달빛 늑대', '🐕+🌌 은하 강아지', '🐺+👑 늑대 임금'] },
-    sea: { name: '바다 친구', stages: ['🫧 물방울', '🐟 물고기', '🐠 열대어', '🐡 복어', '🐬 돌고래', '🐳 고래',
-      '🐢+🌿 숲빛 거북', '🐧+💧 물빛 펭귄', '🦀+🌅 노을 꽃게', '🦈+⚡ 번개 상어', '🐙+🔥 불꽃 문어', '🐬+🌙 달빛 돌고래', '🐋+🌌 은하 고래', '🐳+👑 바다 임금'] },
-    plant: { name: '식물', stages: ['🌰 씨앗', '🌱 새싹', '🌿 줄기', '🌷 꽃봉오리', '🌻 해바라기', '🌳 큰 나무',
-      '🌲+🌿 숲의 나무', '🍀+💧 물빛 클로버', '🍁+🌅 노을 단풍', '🌵+⚡ 번개 선인장', '🌺+🔥 불꽃 꽃', '🌸+🌙 달빛 벚꽃', '🌴+🌌 은하 나무', '🌳+👑 숲의 임금'] },
-    bug: { name: '곤충', stages: ['🥚 작은 알', '🐛 애벌레', '🐞 무당벌레', '🐝 꿀벌', '🦗 귀뚜라미', '🦋 나비',
-      '🐞+🌿 숲의 무당벌레', '🦋+💧 물빛 나비', '🐝+🌅 노을 꿀벌', '🦗+⚡ 번개 귀뚜라미', '🐞+🔥 불꽃 무당벌레', '🦋+🌙 달빛 나비', '🐝+🌌 은하 꿀벌', '🦋+👑 나비 임금'] },
-    frog: { name: '개구리', stages: ['🫧 개구리 알', '🐟 올챙이', '🐸 아기 개구리', '🐸+🪷 연잎 개구리', '🐸+⭐ 점프 왕 개구리', '🐸+👑 개구리 임금님',
-      '🐸+🌿 숲의 개구리', '🐸+💧 물빛 개구리', '🐸+🌅 노을 개구리', '🐸+⚡ 번개 개구리', '🐸+🔥 불꽃 개구리', '🐸+🌙 달빛 개구리', '🐸+🌌 은하 개구리', '🐸+🏆 전설의 개구리'] },
-    horse: { name: '말', stages: ['🥚 반짝이 알', '🐴 망아지', '🐎 말', '🦄 유니콘', '🐲 아기 용', '🐉 용',
-      '🐎+🌿 숲의 말', '🦄+💧 물빛 유니콘', '🐎+🌅 노을 말', '🦄+⚡ 번개 유니콘', '🐎+🔥 불꽃 말', '🦄+🌙 달빛 유니콘', '🐲+🌌 은하의 용', '🦄+👑 유니콘 임금'] },
+    bird: { name: '새', early: ['알', '깨어난 알', '아기 새', '꼬마 새', '씩씩한 새', '늠름한 새'], noun: '새', king: '하늘 임금' },
+    dino: { name: '공룡', early: ['공룡 알', '깨어난 알', '아기 공룡', '꼬마 공룡', '씩씩한 공룡', '늠름한 공룡'], noun: '공룡', king: '공룡 임금' },
+    cat: { name: '고양이', early: ['신비한 알', '깨어난 알', '아기 고양이', '꼬마 고양이', '씩씩한 고양이', '늠름한 고양이'], noun: '고양이', king: '고양이 임금' },
+    dog: { name: '강아지', early: ['신비한 알', '깨어난 알', '아기 강아지', '꼬마 강아지', '씩씩한 강아지', '늠름한 강아지'], noun: '강아지', king: '강아지 임금' },
+    sea: { name: '바다 친구', early: ['바다 알', '깨어난 알', '아기 돌고래', '꼬마 돌고래', '씩씩한 돌고래', '늠름한 돌고래'], noun: '돌고래', king: '바다 임금' },
+    plant: { name: '식물', early: ['씨앗', '싹튼 씨앗', '아기 새싹', '꼬마 새싹', '꽃 요정', '늠름한 꽃 요정'], noun: '꽃 요정', king: '꽃의 임금' },
+    bug: { name: '곤충', early: ['작은 알', '깨어난 알', '아기 나비', '꼬마 나비', '씩씩한 나비', '늠름한 나비'], noun: '나비', king: '나비 임금' },
+    frog: { name: '개구리', early: ['개구리 알', '깨어난 알', '아기 개구리', '꼬마 개구리', '씩씩한 개구리', '늠름한 개구리'], noun: '개구리', king: '개구리 임금' },
+    horse: { name: '말', early: ['반짝이 알', '깨어난 알', '아기 망아지', '꼬마 망아지', '어린 유니콘', '늠름한 유니콘'], noun: '유니콘', king: '유니콘 임금' },
   };
+  // 7~13번째 단계의 직업 (마지막 14번째는 king)
+  const JOBS = ['숲의 지킴이', '물빛 탐험가', '노을 모험가', '번개 전사', '불꽃 기사', '달빛 마법사', '은하 영웅'];
   // 레벨 아이템: 지금 캐릭터의 레벨이 되면 열린다
   const ITEMS = [[2, '🎀', '리본'], [3, '🧢', '모자'], [4, '🌸', '꽃핀'], [5, '🕶️', '선글라스'], [6, '🎓', '학사모'], [7, '🧣', '목도리'], [8, '👑', '왕관'], [9, '🎒', '가방'],
     [10, '🎩', '중절모'], [11, '⚽', '축구공'], [12, '🪄', '요술봉'], [13, '🎧', '헤드폰'], [14, '🏅', '메달'], [15, '🎸', '기타'], [16, '🛹', '스케이트보드'], [18, '🔭', '망원경'],
@@ -265,24 +259,28 @@
   const need = lv => lv * 30;
   // '로/으로': 받침이 없거나 ㄹ 받침이면 '로'
   const ro = w => { const c = w.charCodeAt(w.length - 1) - 0xac00, b = c >= 0 && c < 11172 ? c % 28 : 0; return w + (b === 0 || b === 8 ? '로' : '으로'); };
-  const stageAt = (kind, i) => { const [e, ...n] = (KINDS[kind] || KINDS.bird).stages[i].split(' '), [main, deco = ''] = e.split('+'); return { i, lv: LV[i], main, deco, e: main + deco, name: n.join(' ') }; };
+  const stageAt = (kind, i) => { const k = KINDS[kind] || KINDS.bird; return { i, kind, lv: LV[i], name: k.early[i] || (JOBS[i - 6] ? `${JOBS[i - 6]} ${k.noun}` : k.king) }; };
   const stage = (kind, lv) => stageAt(kind, Math.max(0, LV.filter(l => lv >= l).length - 1));
   const nextStage = (kind, lv) => { const i = LV.findIndex(l => l > lv); return i < 0 ? null : stageAt(kind, i); };
   // 마지막 단계(Lv.50) 다음에는 10레벨마다 전설의 별을 하나씩 받는다
   const LAST = LV[LV.length - 1];
   const starsOf = lv => Math.max(0, Math.floor((lv - LAST) / 10));
   const scene = i => (i >= 6 ? ` sc sc${i - 6}` : '');
-  // 배경과 장식까지 넣은 큰 그림
-  const petPic = (st, pet) => `<div class="pet-scene${scene(st.i)}">${st.i >= 6 ? [0, 1, 2, 3, 4, 5].map(k => `<i class="float f${k}" aria-hidden="true">${FLOATS[st.i - 6]}</i>`).join('') : ''}
-    <div class="pet-big${aura(pet.level)}">${st.main}${st.deco ? `<span class="pet-deco">${st.deco}</span>` : ''}<span class="pet-wear">${pet.wear || ''}</span></div></div>`;
+  // 다음 진화(마지막 단계에서는 다음 별)까지 채운 에너지: 레벨이 1 오를 때마다 하나씩 찬다
+  const energy = (st, lv) => { const last = st.i === LV.length - 1, from = last ? LAST + starsOf(lv) * 10 : st.lv, all = last ? 10 : LV[st.i + 1] - st.lv; return { all, now: Math.min(all, lv - from), last }; };
+  const art = (st, lv = st.lv) => { const en = energy(st, lv); return MT.petArt(st.kind, st.i, st.i === LV.length - 1 && starsOf(lv) ? 1 : en.now / en.all); };
+  // 배경과 에너지 구슬까지 넣은 큰 그림
+  const petPic = (st, pet, cls = '') => { const en = energy(st, pet.level);
+    return `<div class="pet-scene${scene(st.i)}${cls}">${st.i >= 6 ? [0, 1, 2, 3, 4, 5].map(k => `<i class="float f${k}" aria-hidden="true">${FLOATS[st.i - 6]}</i>`).join('') : ''}
+      <div class="pet-big${aura(pet.level)}">${art(st, pet.level)}</div>${pet.wear ? `<span class="pet-wear">${pet.wear}</span>` : ''}${cls ? '<b class="lvup-text" aria-hidden="true">LEVEL UP!</b>' : ''}</div>
+      <div class="orbs"><span aria-hidden="true">${Array.from({ length: en.all }, (_, k) => `<i${k < en.now ? ` class="on${cls && k === en.now - 1 ? ' new' : ''}"` : ''}></i>`).join('')}</span><small>${en.last ? '별' : '진화'} 에너지 ${en.now}/${en.all}</small></div>`; };
   // 먹이는 모든 캐릭터가 함께 쓰고, 레벨·경험치·꾸미기는 캐릭터마다 따로
   const petBox = () => { const d = S.data(); d.pet = d.pet || { food: 0, active: 'bird', list: {} }; d.pet.list = d.pet.list || {}; return d.pet; };
   const petOf = kind => { const box = petBox(), k = kind || box.active || 'bird'; return (box.list[k] = box.list[k] || { xp: 0, level: 1, wear: '' }); };
   MT.petApi = { box: () => petBox(), pet: () => petOf(), giveTreasure, TREASURE };
-  MT.petChip = () => { const box = petBox(), pet = petOf(), st = stage(box.active, pet.level); return `<a class="pet-chip${scene(st.i)}" href="#/pet" aria-label="내 캐릭터"><span>${st.main}${st.deco ? `<i>${st.deco}</i>` : ''}${pet.wear || ''}</span><small>Lv.${pet.level}</small></a>`; };
+  MT.petChip = () => { const box = petBox(), pet = petOf(), st = stage(box.active, pet.level); return `<a class="pet-chip${scene(st.i)}" href="#/pet" aria-label="내 캐릭터"><span>${art(st, pet.level)}${pet.wear ? `<i>${pet.wear}</i>` : ''}</span><small>Lv.${pet.level}</small></a>`; };
   // 레벨별 미리 보기. 보기만 하고 저장된 기록은 바꾸지 않는다
   const PV_MAX = LAST + 20;
-  const ICONS = { bird: '🐥', dino: '🦖', cat: '🐱', dog: '🐶', sea: '🐬', plant: '🌱', bug: '🦋', frog: '🐸', horse: '🦄' };
   function openPreview(startKind, startLv) {
     if ($('.pv')) return;
     const box = petBox(), dlg = document.createElement('dialog'), back = document.activeElement;
@@ -292,7 +290,7 @@
     dlg.setAttribute('aria-label', '레벨별 미리 보기');
     dlg.innerHTML = `
       <div class="pv-head"><b>👀 레벨별 미리 보기</b><button class="icon-btn" id="pvClose" aria-label="닫기">✕</button></div>
-      <div class="pv-kinds">${Object.entries(KINDS).map(([k, v]) => `<button data-pk="${k}" aria-label="${v.name}">${ICONS[k] || stageAt(k, 5).main}</button>`).join('')}</div>
+      <div class="pv-kinds">${Object.entries(KINDS).map(([k, v]) => `<button data-pk="${k}" aria-label="${v.name}">${art(stageAt(k, 5))}</button>`).join('')}</div>
       <div id="pvPic"></div>
       <div class="pv-level"><button class="btn" id="pvPrev" aria-label="이전 모습">◀</button><b id="pvLv"></b><button class="btn" id="pvNext" aria-label="다음 모습">▶</button></div>
       <input type="range" id="pvRange" min="1" max="${PV_MAX}" step="1" aria-label="미리 볼 레벨">
@@ -333,12 +331,12 @@
   }
   MT.routes.pet = () => {
     const box = petBox();
-    const draw = (msg = '', evo = null) => {
+    const draw = (msg = '', evo = null, up = false) => {
       const kind = box.active || 'bird', pet = petOf(kind), st = stage(kind, pet.level), nx = nextStage(kind, pet.level);
       U().app.innerHTML = U().header('🐣 내 캐릭터', '#/') + `
         <main class="wrap">
           <section class="card result pet">
-            ${petPic(st, pet)}
+            ${petPic(st, pet, up ? ' lvup' : '')}
             <h2>${st.name} · Lv.${pet.level}</h2>
             ${starsOf(pet.level) ? `<p class="legend">⭐ 전설의 별 ${starsOf(pet.level)}개</p>` : ''}
             <div class="g-line"><span>경험치 ${pet.xp} / ${need(pet.level)}</span><div class="pbar"><div style="width:${(pet.xp / need(pet.level)) * 100}%"></div></div></div>
@@ -353,11 +351,11 @@
           <p class="lead">Lv.${LAST}까지 모습이 계속 바뀌어요. 그다음에는 10레벨마다 전설의 별 ⭐을 받아요. 칸을 누르면 그 레벨의 모습을 미리 볼 수 있어요.</p>
           <div class="row wrap-row pv-open"><button class="btn primary" id="pvOpen">👀 레벨별 미리 보기</button></div>
           <div class="stages">${LV.map((lv, k) => { const x = stageAt(kind, k), open = k <= st.i, next = k === st.i + 1;
-            return `<button data-lv="${lv}" aria-label="Lv.${lv} 미리 보기" class="stg${open ? scene(k) : next ? ' next' : ' locked'}${k === st.i ? ' on' : ''}"><span${next ? ' class="shadow"' : ''}>${open ? x.e : next ? x.main : '❓'}</span><b>${open ? x.name : next ? '다음 모습' : '???'}</b><small>Lv.${lv}</small></button>`; }).join('')}</div>
+            return `<button data-lv="${lv}" aria-label="Lv.${lv} 미리 보기" class="stg${open ? scene(k) : next ? ' next' : ' locked'}${k === st.i ? ' on' : ''}"><span${next ? ' class="shadow"' : ''}>${open || next ? art(x) : '❓'}</span><b>${open ? x.name : next ? '다음 모습' : '???'}</b><small>Lv.${lv}</small></button>`; }).join('')}</div>
           <h2 class="sec-title">🔄 캐릭터 바꾸기</h2>
           <p class="lead">캐릭터마다 레벨이 따로 저장돼요. 바꿔도 키운 레벨은 그대로 남아 있어요.</p>
           <div class="kinds">${Object.entries(KINDS).map(([k, v]) => { const pp = box.list[k], lv = pp ? pp.level : 1, s2 = stage(k, lv);
-            return `<button class="kind${k === kind ? ' on' : ''}" data-kind="${k}"><span>${s2.e}</span><b>${v.name}</b><small>${pp ? `Lv.${lv} · ${s2.name}` : '처음부터'}</small></button>`; }).join('')}</div>
+            return `<button class="kind${k === kind ? ' on' : ''}" data-kind="${k}"><span>${art(s2, lv)}</span><b>${v.name}</b><small>${pp ? `Lv.${lv} · ${s2.name}` : '처음부터'}</small></button>`; }).join('')}</div>
           <h2 class="sec-title">🎁 레벨 아이템 <small class="cnt">${ITEMS.filter(([lv]) => pet.level >= lv).length} / ${ITEMS.length}</small></h2>
           <p class="lead">지금 캐릭터의 레벨이 오르면 하나씩 열려요.</p>
           <div class="items"><button class="item${pet.wear ? '' : ' on'}" data-e=""><span>🚫</span><small>벗기</small></button>${ITEMS.map(([lv, e, n]) => `<button class="item${pet.wear === e ? ' on' : ''}" data-e="${e}" ${pet.level >= lv ? '' : 'disabled'}><span>${pet.level >= lv ? e : '🔒'}</span><small>${pet.level >= lv ? n : `Lv.${lv}`}</small></button>`).join('')}</div>
@@ -371,7 +369,7 @@
         el.setAttribute('role', 'dialog');
         el.setAttribute('aria-modal', 'true');
         el.setAttribute('aria-label', '진화했어요');
-        el.innerHTML = `<div class="evo-box"><p class="evo-title">✨ 진화했어요! ✨</p><div class="evo-from">${evo.e}</div><div>⬇️</div>${petPic(st, pet)}<h2>${st.name}</h2><p>Lv.${pet.level}</p><button class="btn primary" id="evoOk">우와! 계속하기</button></div>`;
+        el.innerHTML = `<div class="evo-box"><p class="evo-title">✨ 진화했어요! ✨</p><div class="evo-from">${art(evo)}</div><div>⬇️</div>${petPic(st, pet)}<h2>${st.name}</h2><p>Lv.${pet.level}</p><button class="btn primary" id="evoOk">우와! 계속하기</button></div>`;
         U().app.append(el);
         const ok = $('#evoOk'), close = () => { el.remove(); $('#feed1').focus({ preventScroll: true }); };
         ok.onclick = close;
@@ -387,7 +385,7 @@
           MT.fx.celebrate();
           const after = stage(kind, pet.level);
           if (after.i !== old.i) draw(`🎉 ${ro(after.name)} 자랐어요!`, old);
-          else draw(starsOf(pet.level) > oldStars ? `⭐ 전설의 별이 ${starsOf(pet.level)}개가 되었어요!` : `⬆️ Lv.${pet.level}${MT.p(pet.level, '이/가')} 되었어요!`);
+          else draw(starsOf(pet.level) > oldStars ? `⭐ 전설의 별이 ${starsOf(pet.level)}개가 되었어요!` : `⬆️ Lv.${pet.level}${MT.p(pet.level, '이/가')} 되었어요!`, null, true);
         } else draw('냠냠! 😋');
       };
       $('#pvOpen').onclick = () => openPreview(kind, nx ? nx.lv : pet.level);
