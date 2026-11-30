@@ -272,3 +272,11 @@ pre.reports { white-space: pre-wrap; font-family: inherit; font-size: 14px; back
 .pv-kinds .petart { width: 40px; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) { .pet-scene .pa-wing, .pet-scene .pa-halo, .orbs i.new, .lvup .pet-big, .lvup-text { animation: none; } }
 .pv .pet-scene .pet-big { width: 220px; }
+
+/* 쿠폰 등록 */
+.cp-code { text-align: center; font-size: 34px; font-weight: 800; letter-spacing: .4em; padding-left: calc(14px + .4em); }
+.cp-art { width: 180px; margin: 0 auto; }
+.cp-change { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; }
+.cp-change > div { flex: 1; max-width: 150px; }
+.cp-change small { font-size: 16px; font-weight: 800; }
+.coupon .caption { margin-top: 8px; }

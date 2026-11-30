@@ -279,11 +279,77 @@
   const petOf = kind => { const box = petBox(), k = kind || box.active || 'bird'; return (box.list[k] = box.list[k] || { xp: 0, level: 1, wear: '' }); };
   MT.petApi = { box: () => petBox(), pet: () => petOf(), giveTreasure, TREASURE };
   MT.petChip = () => { const box = petBox(), pet = petOf(), st = stage(box.active, pet.level); return `<a class="pet-chip${scene(st.i)}" href="#/pet" aria-label="내 캐릭터"><span>${art(st, pet.level)}${pet.wear ? `<i>${pet.wear}</i>` : ''}</span><small>Lv.${pet.level}</small></a>`; };
+  // 창(dialog) 띄우기: 닫기 버튼·창 바깥·Esc로 닫고, 닫으면 바로 없앤다. 닫는 함수를 돌려준다
+  function popup(dlg, closeBtn) {
+    const back = document.activeElement;
+    const close = () => { if (!dlg.isConnected) return; if (dlg.open) dlg.close(); dlg.remove(); if (back && back.isConnected) back.focus({ preventScroll: true }); };
+    closeBtn.onclick = close;
+    dlg.onclick = ev => { if (ev.target !== dlg) return; const r = dlg.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) close(); };
+    dlg.onclose = close;
+    dlg.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); close(); } };
+    dlg.showModal();
+    return close;
+  }
+
+  // 🎟️ 쿠폰: 숫자 4자리를 넣으면 지금 고른 캐릭터가 최고 등급(Lv.50)이 된다.
+  // 번호는 그대로 적지 않고 해시로만 비교한다. 다 넣어 보지 못하게 5번 틀리면 10분 동안 막는다 (이 기기 전체)
+  const COUPON = 'a7c99a3e783182af36511d2290247c3c710357c24dab2118f49deaa0f0350cac';
+  const C_KEY = 'mathtime-coupon', C_TRIES = 5, C_WAIT = 10 * 60 * 1000;
+  const cLoad = () => { try { const v = JSON.parse(localStorage.getItem(C_KEY)) || {}; return { fail: +v.fail || 0, until: +v.until || 0 }; } catch { return { fail: 0, until: 0 }; } };
+  const cSave = v => { try { localStorage.setItem(C_KEY, JSON.stringify(v)); } catch { /* 무시 */ } };
+  const cWait = () => { const left = cLoad().until - Date.now(); return left > 0 ? Math.ceil(Math.min(left, C_WAIT) / 60000) : 0; };
+  const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  function openCoupon(kind, onUse) {
+    if ($('.pv')) return;
+    const pet = petOf(kind), from = stage(kind, pet.level), to = stage(kind, LAST), dlg = document.createElement('dialog');
+    const isMax = pet.level >= LAST;
+    dlg.className = 'pv coupon';
+    dlg.setAttribute('aria-label', '쿠폰 등록');
+    dlg.innerHTML = `
+      <div class="pv-head"><b>🎟️ 쿠폰 등록</b><button class="icon-btn" id="cpClose" aria-label="닫기">✕</button></div>
+      <div id="cpBody">${isMax ? `<div class="cp-art">${art(from, pet.level)}</div><p><b>${from.name}</b>${MT.p(from.name, '은/는')} 이미 최고 등급이에요!</p><p class="caption">다른 캐릭터에 쓰려면 캐릭터를 먼저 바꿔 주세요.</p>`
+        : `<form id="cpForm" novalidate><label class="f-label" for="cpCode">쿠폰 번호 (숫자 4자리)</label>
+          <input id="cpCode" class="f-input cp-code" type="text" inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="done" placeholder="0000" aria-describedby="cpErr">
+          <p class="f-err" id="cpErr" role="alert"></p><button class="btn primary" id="cpOk">확인</button></form>`}</div>`;
+    U().app.append(dlg);
+    const q = sel => dlg.querySelector(sel), close = popup(dlg, q('#cpClose'));
+    if (isMax) return;
+    const input = q('#cpCode'), err = q('#cpErr'), ok = q('#cpOk');
+    const locked = () => { const m = cWait(); if (m) { err.textContent = `여러 번 틀려서 잠시 쉬어야 해요. ${m}분 뒤에 다시 해 주세요.`; input.disabled = ok.disabled = true; } return m > 0; };
+    input.oninput = () => { input.value = input.value.replace(/\D/g, '').slice(0, 4); err.textContent = ''; };
+    if (!locked()) input.focus();
+    q('#cpForm').onsubmit = async ev => {
+      ev.preventDefault();
+      if (ok.disabled || locked()) return;
+      if (!/^\d{4}$/.test(input.value)) { err.textContent = '숫자 4자리를 모두 써 주세요.'; input.focus(); return; }
+      ok.disabled = true;
+      let hit = false;
+      try { hit = (await sha('mathtime-coupon:' + input.value)) === COUPON; } catch { err.textContent = '여기에서는 쿠폰을 확인할 수 없어요. 설치한 앱에서 다시 해 주세요.'; ok.disabled = false; return; }
+      if (!dlg.isConnected) return;
+      ok.disabled = false;
+      if (!hit) {
+        const v = cLoad(), fail = (v.until && v.until <= Date.now() ? 0 : v.fail) + 1;
+        cSave(fail >= C_TRIES ? { fail: 0, until: Date.now() + C_WAIT } : { fail, until: 0 });
+        MT.fx.wrong();
+        input.value = '';
+        if (!locked()) { err.textContent = `쿠폰 번호가 맞지 않아요. (${C_TRIES - fail}번 더 해 볼 수 있어요)`; input.focus(); }
+        return;
+      }
+      cSave({ fail: 0, until: 0 });
+      q('#cpBody').innerHTML = `<div class="cp-change"><div>${art(from, pet.level)}<small>Lv.${pet.level}</small></div><b aria-hidden="true">➡️</b><div>${art(to)}<small>Lv.${LAST}</small></div></div>
+        <h2>${to.name}</h2><p>${KINDS[kind].name} 캐릭터를 최고 등급으로 올릴까요?</p><p class="caption">한 번 올리면 되돌릴 수 없어요. 먹이와 다른 캐릭터는 그대로예요.</p>
+        <div class="row wrap-row"><button class="btn primary" id="cpUse">✨ 사용하기</button><button class="btn" id="cpNo">취소</button></div>`;
+      q('#cpNo').onclick = close;
+      q('#cpUse').onclick = () => { if (pet.level >= LAST) return; pet.level = LAST; pet.xp = 0; S.save(); close(); onUse(from); };
+      q('#cpUse').focus();
+    };
+  }
+
   // 레벨별 미리 보기. 보기만 하고 저장된 기록은 바꾸지 않는다
   const PV_MAX = LAST + 20;
   function openPreview(startKind, startLv) {
     if ($('.pv')) return;
-    const box = petBox(), dlg = document.createElement('dialog'), back = document.activeElement;
+    const box = petBox(), dlg = document.createElement('dialog');
     let kind = startKind, lv = startLv;
     const mine = () => box.list[kind] || { xp: 0, level: 1, wear: '' };
     dlg.className = 'pv';
@@ -320,14 +386,8 @@
     q('#pvNext').onclick = () => { lv = stops.find(l => l > lv) || PV_MAX; show(); };
     q('#pvRange').oninput = ev => { lv = +ev.target.value; show(); };
     dlg.querySelectorAll('[data-pk]').forEach(b => (b.onclick = () => { kind = b.dataset.pk; show(); }));
-    // 닫으면 창을 바로 없앤다 (Esc로 닫을 때는 close 이벤트에서)
-    const close = () => { if (!dlg.isConnected) return; if (dlg.open) dlg.close(); dlg.remove(); if (back && back.isConnected) back.focus({ preventScroll: true }); };
-    q('#pvClose').onclick = close;
-    dlg.onclick = ev => { if (ev.target !== dlg) return; const r = dlg.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) close(); };
-    dlg.onclose = close;
-    dlg.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); close(); } };
     show();
-    dlg.showModal();
+    popup(dlg, q('#pvClose'));
   }
   MT.routes.pet = () => {
     const box = petBox();
@@ -344,7 +404,7 @@
             <p class="f-err">${msg}</p>
             <div class="row wrap-row"><button class="btn primary" id="feed1" ${box.food ? '' : 'disabled'}>🍎 먹이 1개 주기</button><button class="btn" id="feedAll" ${box.food > 1 ? '' : 'disabled'}>🍎 모두 주기</button></div>
             ${pet.level < 20 ? `<p class="caption">Lv.20이 되면 ✨ 반짝이는 빛, Lv.30이 되면 🌈 무지갯빛이 생겨요.</p>` : ''}
-            <div class="row wrap-row pet-more"><a class="btn ghost" href="#/mission">🎯 미션하고 먹이 더 받기</a></div>
+            <div class="row wrap-row pet-more"><a class="btn ghost" href="#/mission">🎯 미션하고 먹이 더 받기</a><button class="btn ghost" id="cpOpen">🎟️ 쿠폰 등록</button></div>
             <p class="caption">문제를 한 번에 맞히면 먹이 1개, 계산 연습 5개마다 1개, 평가 20점마다 1개를 받아요. 먹이는 모든 캐릭터가 함께 써요.</p>
           </section>
           <h2 class="sec-title">📖 진화 도감 <small class="cnt">${st.i + 1} / ${LV.length}</small></h2>
@@ -388,6 +448,7 @@
           else draw(starsOf(pet.level) > oldStars ? `⭐ 전설의 별이 ${starsOf(pet.level)}개가 되었어요!` : `⬆️ Lv.${pet.level}${MT.p(pet.level, '이/가')} 되었어요!`, null, true);
         } else draw('냠냠! 😋');
       };
+      $('#cpOpen').onclick = () => openCoupon(kind, old => { MT.fx.celebrate(); draw('🎟️ 쿠폰으로 최고 등급이 되었어요!', old); });
       $('#pvOpen').onclick = () => openPreview(kind, nx ? nx.lv : pet.level);
       U().app.querySelectorAll('[data-lv]').forEach(b => (b.onclick = () => openPreview(kind, +b.dataset.lv)));
       $('#feed1').onclick = () => feed(1);
