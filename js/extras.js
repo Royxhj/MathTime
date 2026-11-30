@@ -293,7 +293,7 @@
 
   // 🎟️ 쿠폰: 숫자 4자리를 넣으면 지금 고른 캐릭터가 최고 등급(Lv.50)이 된다.
   // 번호는 그대로 적지 않고 해시로만 비교한다. 다 넣어 보지 못하게 5번 틀리면 10분 동안 막는다 (이 기기 전체)
-  const COUPON = 'a7c99a3e783182af36511d2290247c3c710357c24dab2118f49deaa0f0350cac';
+  const COUPON = 'daf29c335f48d47406226f7846391553d3220fa0061a11f30d5e30a442218f7a';
   const C_KEY = 'mathtime-coupon', C_TRIES = 5, C_WAIT = 10 * 60 * 1000;
   const cLoad = () => { try { const v = JSON.parse(localStorage.getItem(C_KEY)) || {}; return { fail: +v.fail || 0, until: +v.until || 0 }; } catch { return { fail: 0, until: 0 }; } };
   const cSave = v => { try { localStorage.setItem(C_KEY, JSON.stringify(v)); } catch { /* 무시 */ } };
