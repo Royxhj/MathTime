@@ -40,11 +40,20 @@ function check(where, p) {
   if (BAD.test(all)) return fail(where, `이상한 글자 | ${(all.match(/.{30}(undefined|NaN|Infinity|\[object|\bnull\b).{10}/) || [''])[0]}`);
   if (!plain(p.q)) return fail(where, '문제 글이 없어요');
   if (!p.hint || !(p.steps || []).length) return fail(where, '힌트나 풀이가 없어요');
-  const num = x => Number.isFinite(x) && x >= 0;
+  const mid = /^m\d-/.test(where); // 음수 답은 중학교에만 있다
+  const num = x => Number.isFinite(x) && (mid || x >= 0);
+  if (mid) {
+    if (!p.steps.some(x => x.includes('<b>'))) return fail(where, `풀이에 답 표시가 없어요 | ${plain(p.q).slice(0, 60)}`);
+    if (/[{}^√](?!<span>)/.test([p.q, p.hint, ...p.steps, ...(p.choices || [])].join(' ').replace(/<svg[\s\S]*?<\/svg>/g, ''))) return fail(where, `바뀌지 않은 수식이 있어요 | ${[p.q, p.hint, ...p.steps].join(' ').slice(0, 160)}`);
+    if (/[-](?=\d)|\+ −|− −|[×÷] −/.test([p.q, ...p.steps].map(plain).join(' | '))) return fail(where, `음수 표시가 이상해요 | ${[p.q, ...p.steps].map(plain).join(' | ').match(/.{0,40}([-](?=\d)|\+ −|− −|[×÷] −).{0,20}/)[0]}`);
+    if (p.type === 'multi' && p.labels && p.labels.length !== p.answer.length) return fail(where, '칸 이름의 수가 달라요');
+    const box = (p.pic || '').match(/viewBox="0 0 ([\d.-]+) ([\d.-]+)"/);
+    if (p.pic && box && !(box[1] > 0 && box[2] > 0 && box[1] <= 460 && box[2] <= 380)) return fail(where, `그림 크기가 이상해요 | ${box[0]}`);
+  }
   if (p.type === 'number') { if (!num(p.answer)) return fail(where, `답이 이상해요 | ${p.answer} ${plain(p.q).slice(0, 80)}`); if (String(p.answer).length > 14) return fail(where, `답의 소수가 너무 길어요 | ${p.answer}`); } else if (p.type === 'choice') {
     if (!(p.choices.length >= 2 && Number.isInteger(p.answer) && p.answer >= 0 && p.answer < p.choices.length)) return fail(where, '보기나 정답 번호가 이상해요');
     if (new Set(p.choices).size !== p.choices.length) return fail(where, `똑같은 보기가 있어요 | ${p.choices.map(plain).join(', ').slice(0, 80)}`);
-  } else if (p.type === 'multi') { if (!(p.fields.length === p.answer.length && p.answer.every(num))) return fail(where, '여러 칸 답이 이상해요'); } else if (p.type === 'fraction' || p.type === 'mixed') { if (!p.answer.every(x => Number.isInteger(x) && x >= 0) || !p.answer[p.answer.length - 1]) return fail(where, `분수 답이 이상해요 | ${p.answer}`); } else return fail(where, `모르는 문제 종류 | ${p.type}`);
+  } else if (p.type === 'multi') { if (!(p.fields.length === p.answer.length && p.answer.every(num))) return fail(where, '여러 칸 답이 이상해요'); } else if (p.type === 'fraction' || p.type === 'mixed') { if (!p.answer.every(x => Number.isInteger(x) && (mid || x >= 0)) || !p.answer[p.answer.length - 1]) return fail(where, `분수 답이 이상해요 | ${p.answer}`); } else return fail(where, `모르는 문제 종류 | ${p.type}`);
 }
 const tryGen = (where, gen) => { try { return gen(); } catch (e) { fail(where, '만들다가 오류 ' + e.message); return null; } };
 const key = p => [plain(p.q), p.pic || '', (p.choices || []).slice().sort().join(), JSON.stringify(p.choices ? p.choices[p.answer] : p.answer)].join('|');
@@ -52,8 +61,10 @@ const key = p => [plain(p.q), p.pic || '', (p.choices || []).slice().sort().join
 function run(where, gen, n, least) { const kinds = new Set(); for (let k = 0; k < n; k++) { const p = tryGen(where, gen); if (!p) { if (gen.canFail) continue; return; } check(where, p); if (kinds.size < least) kinds.add(key(p)); } if (kinds.size < least) fail(where, `서로 다른 문제가 ${kinds.size}개뿐이에요 (${least}개 이상이어야 해요)`); }
 
 section('단원과 개념 설명', () => {
-  if (units.length !== 60) fail('단원', `60개여야 하는데 ${units.length}개예요`);
-  if (MT.curriculum.some(g => g.grade < 2 || g.grade > 6)) fail('단원', '2~6학년만 있어야 해요');
+  const low = units.filter(u => u.grade < 7).length;
+  if (low !== 60) fail('단원', `초등 단원은 60개여야 하는데 ${low}개예요`);
+  if (units.some(u => (u.grade > 6) !== /^m\d-/.test(u.id) || (u.grade > 6 && +u.id[1] !== u.grade - 6))) fail('단원', '중학교 단원의 id와 학년이 맞지 않아요');
+  if (MT.curriculum.some(g => g.grade < 2 || g.grade > 9)) fail('단원', '초등 2학년부터 중3까지만 있어야 해요');
   for (const u of units) { const d = MT.units[u.id]; if (!d || !(d.learn || []).length) { fail(u.id, '개념 설명이 없어요'); continue; } d.learn.forEach((s, i) => { const b = tryGen(`${u.id} 개념 ${i + 1}장`, () => (typeof s.body === 'function' ? s.body() : s.body)); if (!b || BAD.test(b + s.title)) fail(`${u.id} 개념 ${i + 1}장`, '내용이 없거나 이상한 글자가 있어요'); }); }
   return `${units.length}단원`;
 });

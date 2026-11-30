@@ -105,4 +105,29 @@ MT.curriculum = [
       ] },
     ],
   },
+  // 중학교 (2022 개정 교육과정). grade 7은 중1
+  {
+    grade: 7, color: '#0c8599', icon: '🚀',
+    semesters: [
+      { name: '1학기', units: [
+        { id: 'm1-prime', title: '소인수분해', icon: '🧬' },
+        { id: 'm1-int', title: '정수와 유리수', icon: '🌡️' },
+        { id: 'm1-calc', title: '정수와 유리수의 계산', icon: '➕' },
+        { id: 'm1-expr', title: '문자와 식', icon: '🔤' },
+        { id: 'm1-eq', title: '일차방정식', icon: '⚖️' },
+        { id: 'm1-coord', title: '좌표평면과 그래프', icon: '🗺️' },
+        { id: 'm1-prop', title: '정비례와 반비례', icon: '📈' },
+      ] },
+      { name: '2학기', units: [
+        { id: 'm1-basic', title: '기본 도형과 위치 관계', icon: '📏' },
+        { id: 'm1-cong', title: '작도와 합동', icon: '🧭' },
+        { id: 'm1-poly', title: '다각형', icon: '🛑' },
+        { id: 'm1-circle', title: '원과 부채꼴', icon: '🍕' },
+        { id: 'm1-solid', title: '다면체와 회전체', icon: '🎲' },
+        { id: 'm1-vol', title: '입체도형의 겉넓이와 부피', icon: '🧊' },
+        { id: 'm1-stat', title: '대푯값과 자료의 정리', icon: '📊' },
+        { id: 'm1-rel', title: '상대도수', icon: '📉' },
+      ] },
+    ],
+  },
 ];

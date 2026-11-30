@@ -39,7 +39,7 @@
 .seg { display: flex; flex-wrap: wrap; gap: 8px; }
 .seg-btn { flex: 1; min-width: 70px; padding: 10px; border: 3px solid #ffd8a8; background: #fffaf3; border-radius: 14px; font-weight: 800; color: var(--ink); }
 .seg-btn.on { background: var(--primary); border-color: var(--primary); color: #fff; }
-.avatars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.avatars { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 8px; }
 .av { font-size: 32px; padding: 6px; border: 3px solid transparent; background: #fff4e6; border-radius: 14px; }
 .av.on { border-color: var(--primary); }
 .profiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 12px; }

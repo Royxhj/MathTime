@@ -144,7 +144,7 @@
           <p>같은 문제를 한 사람씩 차례로 풀어요. 상대가 푸는 동안에는 화면을 보지 않기! 🙈 ${ROUNDS}문제 중 더 많이 맞힌 사람이 이겨요.</p>
           <label class="f-label">🔵 첫 번째 사람</label><input id="bp1" class="f-input" maxlength="10" value="${U().esc(st.p1)}">
           <label class="f-label">🔴 두 번째 사람</label><input id="bp2" class="f-input" maxlength="10" value="${U().esc(st.p2)}">
-          <label class="f-label">학년</label><div class="seg">${[2, 3, 4, 5, 6].map(x => `<button class="seg-btn${st.grade === x ? ' on' : ''}" data-g="${x}">${x}학년</button>`).join('')}</div>
+          <label class="f-label">학년</label>${MT.gradeSeg(st.grade)}
           <label class="f-label">단원</label><select id="bunit" class="f-input"><option value="mix">🎲 학년 전체 섞기</option>${units.map(u => `<option value="${u.id}"${u.id === st.unit ? ' selected' : ''}>${u.title}</option>`).join('')}</select>
           <div class="row"><button class="btn primary" id="bgo">⚔️ 대결 시작!</button></div>
         </section></main>`;

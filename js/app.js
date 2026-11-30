@@ -130,7 +130,7 @@
     </header>`;
   const allUnits = () => MT.curriculum.flatMap(g => g.semesters.flatMap(s => s.units.map(u => ({ ...u, grade: g.grade, sem: s.name }))));
   const info = id => { for (const g of MT.curriculum) for (const s of g.semesters) for (const u of s.units) if (u.id === id) return { g, s, u }; return null; };
-  const unitName = id => { if (id === 'contest') return '🧠 경시·추론'; const i = info(id); return i ? `${i.g.grade}학년 ${i.u.title}` : ''; };
+  const unitName = id => { if (id === 'contest') return '🧠 경시·추론'; const i = info(id); return i ? `${MT.gradeName(i.g.grade)} ${i.u.title}` : ''; };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- 설정 적용 ----------
@@ -166,10 +166,15 @@
     const c = el.cloneNode(true);
     c.querySelectorAll('svg, button, .no-read, table, .widget').forEach(x => x.remove());
     c.querySelectorAll('.frac').forEach(fr => { const [n, d] = fr.children; fr.replaceWith(` ${d.textContent}분의 ${n.textContent} `); });
+    // 중학교 수식: 거듭제곱, 근호, 음수
+    c.querySelectorAll('sup').forEach(x => x.replaceWith({ 2: '의 제곱 ', 3: '의 세제곱 ' }[x.textContent] || `의 ${x.textContent}제곱 `));
+    c.querySelectorAll('.root').forEach(x => x.replaceWith(` 루트 ${x.textContent.replace('√', '')} `));
     const t = c.textContent
+      .replace(/cm²/g, '제곱센티미터').replace(/cm³/g, '세제곱센티미터').replace(/m²/g, '제곱미터').replace(/m³/g, '세제곱미터').replace(/²/g, '의 제곱 ').replace(/³/g, '의 세제곱 ')
+      .replace(/(^|[(=,<>×÷+]|[가-힣\s])−(?=[\dA-Za-z])/g, '$1 마이너스 ')
       .replace(/×/g, ' 곱하기 ').replace(/÷/g, ' 나누기 ').replace(/\+/g, ' 더하기 ')
       .replace(/[−-](?=\s*\d)/g, ' 빼기 ').replace(/=/g, ' 은 ').replace(/□/g, ' 네모 ')
-      .replace(/°/g, '도').replace(/cm²/g, '제곱센티미터').replace(/cm³/g, '세제곱센티미터').replace(/%/g, '퍼센트').replace(/ : /g, ' 대 ')
+      .replace(/°/g, '도').replace(/%/g, '퍼센트').replace(/ : /g, ' 대 ')
       .replace(/\s+/g, ' ');
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t);
@@ -193,7 +198,7 @@
             <label class="f-label">이름</label>
             <input id="pname" class="f-input" maxlength="10" placeholder="이름을 써 주세요" value="${esc(st.name)}">
             <label class="f-label">몇 학년이에요?</label>
-            <div class="seg">${[2, 3, 4, 5, 6].map(g => `<button class="seg-btn${st.grade === g ? ' on' : ''}" data-g="${g}">${g}학년</button>`).join('')}</div>
+            ${MT.gradeSeg(st.grade)}
             <label class="f-label">캐릭터</label>
             <div class="avatars">${AVATARS.map(a => `<button class="av${st.avatar === a ? ' on' : ''}" data-a="${a}">${a}</button>`).join('')}</div>
             <div class="row"><button class="btn primary" id="psave">${p ? '저장하기' : '시작하기 🚀'}</button></div>
@@ -220,7 +225,7 @@
     $app.innerHTML = header('누가 공부할까요?', '#/') + `
       <main class="wrap">
         <div class="profiles">
-          ${S.profiles().map(p => `<button class="profile-card${p.id === S.current() ? ' on' : ''}" data-id="${p.id}"><span class="p-av">${p.avatar}</span><b>${esc(p.name)}</b><small>${p.grade}학년</small></button>`).join('')}
+          ${S.profiles().map(p => `<button class="profile-card${p.id === S.current() ? ' on' : ''}" data-id="${p.id}"><span class="p-av">${p.avatar}</span><b>${esc(p.name)}</b><small>${MT.gradeName(p.grade)}</small></button>`).join('')}
           <a class="profile-card add" href="#/profile/new"><span class="p-av">➕</span><b>새 프로필</b></a>
         </div>
       </main>`;
@@ -250,7 +255,7 @@
         <nav class="big-menu">
           <a class="bm today${doneToday ? ' done' : ''}" href="#/today"><span>☀️</span><b>오늘의 학습</b><small>${doneToday ? '오늘 완료! ✅ 한 번 더 해도 돼요' : `${TODAY_N}문제 · 약 5분`}</small></a>
           <a class="bm wrong" href="#/wrong"><span>📝</span><b>오답노트</b><small>${S.dueWrong().length ? `오늘 복습할 문제 ${S.dueWrong().length}개` : d.wrong.length ? '오늘 복습할 문제가 없어요' : '틀린 문제가 없어요'}</small></a>
-          <a class="bm mine" href="#/grade/${me.grade}" style="--c:${g ? g.color : '#ff8787'}"><span>${g ? g.icon : '📚'}</span><b>${me.grade}학년 공부하기</b><small>개념 배우기 · 문제 풀기</small></a>
+          <a class="bm mine" href="#/grade/${me.grade}" style="--c:${g ? g.color : '#ff8787'}"><span>${g ? g.icon : '📚'}</span><b>${MT.gradeName(me.grade)} 공부하기</b><small>개념 배우기 · 문제 풀기</small></a>
           <a class="bm drill" href="#/drill"><span>⚡</span><b>계산 연습</b><small>1분 동안 빠르게!</small></a>
         </nav>
         ${MT.keep.card()}
@@ -258,10 +263,10 @@
         <a class="card contest-card" href="#/contest"><span class="mc-icon">🧠</span><span class="mc-body"><b>경시·추론 문제</b><small>최상위보다 어려운 대회 문제 · 논리, 경우의 수, 규칙 찾기</small></span><span class="go">▶</span></a>
         ${recoCard()}
         ${goalCard()}
-        <h2 class="sec-title">다른 학년</h2>
-        <nav class="grades small">
-          ${MT.curriculum.map(x => `<a class="grade-btn" href="#/grade/${x.grade}" style="--c:${x.color}"><span class="g-icon">${x.icon}</span><span class="g-name">${x.grade}학년</span></a>`).join('')}
-        </nav>
+        ${[['🏫 초등학교', x => x.grade < 7, ''], ['🎓 중학교', x => x.grade > 6, ' mid']].map(([name, f, cls]) => `<h2 class="sec-title">${name}</h2>
+        <nav class="grades small${cls}">
+          ${MT.curriculum.filter(f).map(x => `<a class="grade-btn" href="#/grade/${x.grade}" style="--c:${x.color}"><span class="g-icon">${x.icon}</span><span class="g-name">${MT.gradeName(x.grade)}</span></a>`).join('')}
+        </nav>`).join('')}
         <nav class="foot-menu">
           <a href="#/badges">🏅<span>배지 ${badgeN}/${MT.badges.LIST.length}</span></a>
           <a href="#/report">📊<span>학습 리포트</span></a>
@@ -287,7 +292,7 @@
     const g = MT.curriculum.find(x => x.grade === grade);
     if (!g) return viewHome();
     const st = S.data().stars;
-    $app.innerHTML = header(`${g.icon} ${g.grade}학년`, '#/') + `
+    $app.innerHTML = header(`${g.icon} ${MT.gradeName(g.grade)}`, '#/') + `
       <main class="wrap">
         ${g.semesters.map((s, si) => `
           <div class="sem-head"><h2 class="sec-title">${s.name}</h2>
@@ -311,7 +316,7 @@
       <main class="wrap">
         <section class="card unit-intro" style="--c:${g.color}">
           <div class="big-icon">${u.icon}</div>
-          <h2>${g.grade}학년 · ${u.title}</h2>
+          <h2>${MT.gradeName(g.grade)} · ${u.title}</h2>
           <p>${def.intro}</p>
           ${stat ? `<p class="u-stat">지금까지 ${stat.solved}문제 · 정답률 ${Math.round((stat.correct / stat.solved) * 100)}%</p>` : ''}
         </section>
@@ -362,20 +367,23 @@
   // ======================================================================
   function answerText(p) {
     if (p.answerText) return p.answerText;
-    if (p.type === 'fraction') return MT.f(p.answer[0], p.answer[1]);
+    if (p.type === 'fraction') return (p.answer[0] < 0 ? '−' : '') + MT.f(Math.abs(p.answer[0]), p.answer[1]);
     if (p.type === 'choice') return p.choices[p.answer];
+    if (p.labels) return p.answer.map((v, k) => `${p.labels[k]} ${MT.neg(v)}${p.fields[k]}`).join(', ');
     if (p.type === 'multi') return p.answer.map((v, k) => `${MT.fmt(v)}${p.fields[k]}`).join(' ');
     if (p.type === 'mixed') { const [w, n, d] = p.answer; return `${w || ''}${n ? MT.f(n, d) : ''}${p.unit ? ' ' + p.unit : ''}`; }
-    return `${MT.fmt(p.answer)}${p.unit ? ' ' + p.unit : ''}`;
+    return `${MT.neg(MT.fmt(p.answer))}${p.unit ? ' ' + p.unit : ''}`;
   }
   function answerUI(p) {
     const unit = p.unit ? `<span class="unit">${p.unit}</span>` : '';
+    // 휴대폰의 숫자 자판에는 −가 없을 수 있어서 중학교는 보통 자판을 쓴다
+    const im = kind => (MT.isMid(p) ? 'text' : kind);
     if (p.type === 'choice') return `<div class="choices">${p.choices.map((c, k) => `<button class="choice" data-k="${k}">${c}</button>`).join('')}</div>`;
-    const fracIn = `<div class="frac-in"><input id="an" class="ans small" inputmode="numeric" autocomplete="off" placeholder="분자" aria-label="분자"><div class="bar"></div><input id="ad" class="ans small" inputmode="numeric" autocomplete="off" placeholder="분모" aria-label="분모"></div>`;
+    const fracIn = `<div class="frac-in"><input id="an" class="ans small" inputmode="${im('numeric')}" autocomplete="off" placeholder="분자" aria-label="분자"><div class="bar"></div><input id="ad" class="ans small" inputmode="${im('numeric')}" autocomplete="off" placeholder="분모" aria-label="분모"></div>`;
     if (p.type === 'fraction') return `<div class="ans-row"><span class="ans-label">답</span>${fracIn}${unit}</div>`;
     if (p.type === 'mixed') return `<div class="ans-row"><span class="ans-label">답</span><input id="aw" class="ans small" inputmode="numeric" autocomplete="off" placeholder="자연수" aria-label="자연수 부분">${fracIn}${unit}</div><div class="ans-note">자연수 부분이 없으면 비워 두세요.</div>`;
-    if (p.type === 'multi') return `<div class="ans-row"><span class="ans-label">답</span>${p.fields.map((fl, k) => `<input id="f${k}" class="ans small" inputmode="decimal" autocomplete="off" placeholder="?" aria-label="${fl}"><span class="unit">${fl}</span>`).join('')}</div>`;
-    return `<div class="ans-row"><span class="ans-label">답</span><input id="ans" class="ans" inputmode="decimal" autocomplete="off" placeholder="?" aria-label="답">${unit}</div>`;
+    if (p.type === 'multi') return `<div class="ans-row"><span class="ans-label">답</span>${p.fields.map((fl, k) => `${p.labels ? `<span class="unit">${p.labels[k]}</span>` : ''}<input id="f${k}" class="ans small" inputmode="${im('decimal')}" autocomplete="off" placeholder="?" aria-label="${p.labels ? p.labels[k].replace(/<[^>]+>/g, '') : fl}"><span class="unit">${fl}</span>`).join('')}</div>`;
+    return `<div class="ans-row"><span class="ans-label">답</span><input id="ans" class="ans" inputmode="${im('decimal')}" autocomplete="off" placeholder="?" aria-label="답">${unit}</div>`;
   }
   const stepsHTML = p => `<ol class="steps">${p.steps.map(s => `<li>${s}</li>`).join('')}</ol>`;
 
@@ -388,12 +396,13 @@
   const padHTML = (p, o = {}) => {
     const multi = p.type !== 'number', key = (k, label = k, cls = '') => `<button class="key ${cls}" data-pk="${k}">${label}</button>`;
     const blank = '<span class="key-gap"></span>';
+    const mid = MT.isMid(p); // 중학교는 답의 부호나 소수점을 짐작할 수 없게 −와 . 키를 늘 보여 준다
     return `<div class="keypad qpad no-read">
       ${key('7')}${key('8')}${key('9')}${key('⌫', '⌫', 'fn')}
-      ${key('4')}${key('5')}${key('6')}${needDot(p) ? key('.') : blank}
+      ${key('4')}${key('5')}${key('6')}${mid ? key('−', '−', 'fn') : needDot(p) ? key('.') : blank}
       ${key('1')}${key('2')}${key('3')}${key('0')}
-      ${o.hint === false ? (multi ? key('next', '다음 칸 ▶', 'fn wide2') : blank + blank) : (multi ? key('hint', '💡', 'fn') + key('next', '다음 칸 ▶', 'fn') : key('hint', '💡 힌트', 'fn wide2'))}
-      ${key('ok', o.ok || '확인 ✔', 'ok wide2')}
+      ${mid ? (p.type === 'fraction' ? blank : key('.')) + (o.hint === false ? blank : key('hint', '💡', 'fn')) + (multi ? key('next', '다음 칸 ▶', 'fn wide2') : blank + blank) : o.hint === false ? (multi ? key('next', '다음 칸 ▶', 'fn wide2') : blank + blank) : (multi ? key('hint', '💡', 'fn') + key('next', '다음 칸 ▶', 'fn') : key('hint', '💡 힌트', 'fn wide2'))}
+      ${key('ok', o.ok || '확인 ✔', mid ? 'ok wide4' : 'ok wide2')}
     </div>`;
   };
   let padReset = null; // 다시 풀 때 숫자판이 첫 칸부터 쓰게
@@ -413,18 +422,21 @@
         if (k === 'ok') return o.onOk && o.onOk();
         if (k === 'hint') return o.onHint && o.onHint();
         if (k === '⌫') cur.value = cur.value.slice(0, -1);
+        else if (k === '−') cur.value = /^[-−]/.test(cur.value) ? cur.value.slice(1) : '−' + cur.value;
         else if (k === 'next') cur = inputs[(inputs.indexOf(cur) + 1) % inputs.length];
         else if (cur.value.length < 10) cur.value += k;
         mark();
       };
     });
   }
+  // 쉼표와 빈칸을 지우고, 여러 모양의 빼기 부호를 '-'로 바꾼다
+  const typed = s => { const v = s.replace(/[,\s]/g, '').replace(/[−–—‐‑－]/g, '-').replace(/^[+＋]/, ''); return v === '-' ? '' : v; };
   function judge(p) {
     if (p.type === 'fraction') {
-      const n = parseInt($('#an').value, 10), d = parseInt($('#ad').value, 10);
+      const n = parseInt(typed($('#an').value), 10), d = parseInt(typed($('#ad').value), 10);
       if (isNaN(n) || isNaN(d)) return null;
       if (d === 0) return false;
-      if (p.lowest && MT.gcd(Math.abs(n), d) !== 1) return false;
+      if (p.lowest && MT.gcd(Math.abs(n), Math.abs(d)) !== 1) return false;
       if (p.exact) return n === p.answer[0] && d === p.answer[1];
       return n * p.answer[1] === p.answer[0] * d;
     }
@@ -440,11 +452,11 @@
       return (w * d + n) * ad === (aw * ad + an) * d;
     }
     if (p.type === 'multi') {
-      const vals = p.fields.map((_, k) => $(`#f${k}`).value.replace(/[,\s]/g, ''));
+      const vals = p.fields.map((_, k) => typed($(`#f${k}`).value));
       if (vals.some(v => v === '')) return null;
       return vals.every((v, k) => Math.abs(Number(v) - p.answer[k]) < 1e-6);
     }
-    const v = $('#ans').value.replace(/[,\s원]/g, '');
+    const v = typed($('#ans').value.replace(/원/g, ''));
     if (!v) return null;
     const x = Number(v);
     if (isNaN(x)) return false;
@@ -462,7 +474,7 @@
     const first = (p.steps || [])[0];
     if (first && p.steps.length > 1) {
       const nums = s => (text(s).replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) || []).map(Number), have = nums(first);
-      const shown = p.type === 'choice' ? text(first).includes(text(p.choices[p.answer]).trim()) : [].concat(p.answer).every(v => have.includes(Number(v)));
+      const shown = p.type === 'choice' ? text(first).includes(text(p.choices[p.answer]).trim()) : [].concat(p.answer).every(v => have.includes(Math.abs(Number(v))));
       if (!shown && !/<b>/.test(first)) out.push({ t: '✏️ 첫 단계', h: first });
     }
     return out;
@@ -789,7 +801,7 @@
     $app.innerHTML = header('⚡ 계산 연습', '#/') + `
       <main class="wrap">
         <p class="lead">1분 동안 몇 문제를 맞힐 수 있을까요? 화면의 숫자판으로 빠르게 답을 써요.</p>
-        <div class="drills">${MT.drills.map(dr => `<a class="drill-card${me && dr.grade <= me.grade ? '' : ' later'}" href="#/drill/${dr.id}"><span class="d-icon">${dr.icon}</span><b>${dr.name}</b><small>${dr.grade}학년~ · 최고 ${best[dr.id] || 0}개</small></a>`).join('')}</div>
+        <div class="drills">${MT.drills.map(dr => `<a class="drill-card${me && dr.grade <= me.grade ? '' : ' later'}" href="#/drill/${dr.id}"><span class="d-icon">${dr.icon}</span><b>${dr.name}</b><small>${MT.gradeName(dr.grade)}~ · 최고 ${best[dr.id] || 0}개</small></a>`).join('')}</div>
       </main>`;
   }
   let drillTimer = null;
@@ -874,10 +886,10 @@
     const vals = days.map(k => (d.days[k] ? d.days[k].solved : 0));
     const studiedDays = vals.filter(Boolean).length;
     const weak = Object.entries(d.stats).filter(([id, s]) => info(id) && s.solved >= 3).map(([id, s]) => ({ id, s, r: s.correct / s.solved })).sort((a, b) => a.r - b.r).slice(0, 5);
-    const gradeRows = MT.curriculum.map(g => { const us = g.semesters.flatMap(s => s.units); const got = us.reduce((a, u) => a + (d.stars[u.id] || 0), 0); const touched = us.filter(u => d.stats[u.id]).length; return [`${g.grade}학년`, `${touched} / ${us.length}`, `⭐ ${got} / ${us.length * 3}`]; });
+    const gradeRows = MT.curriculum.map(g => { const us = g.semesters.flatMap(s => s.units); const got = us.reduce((a, u) => a + (d.stars[u.id] || 0), 0); const touched = us.filter(u => d.stats[u.id]).length; return [MT.gradeName(g.grade), `${touched} / ${us.length}`, `⭐ ${got} / ${us.length * 3}`]; });
     $app.innerHTML = header('📊 학습 리포트', '#/') + `
       <main class="wrap">
-        <section class="card"><h2>${me.avatar} ${esc(me.name)} (${me.grade}학년)</h2>
+        <section class="card"><h2>${me.avatar} ${esc(me.name)} (${MT.gradeName(me.grade)})</h2>
           <div class="kpis">
             <div><b>${S.streak()}일</b><small>연속 공부</small></div>
             <div><b>${studiedDays}일</b><small>최근 7일 중 공부한 날</small></div>
@@ -938,7 +950,7 @@
         </section>
         <h2 class="sec-title">프로필</h2>
         <section class="card">
-          ${S.profiles().map(p => `<div class="prof-row"><span class="p-av">${p.avatar}</span><b>${esc(p.name)}</b><small>${p.grade}학년</small>${p.id === S.current() ? '<em>사용 중</em>' : `<button class="btn mini" data-use="${p.id}">바꾸기</button>`}
+          ${S.profiles().map(p => `<div class="prof-row"><span class="p-av">${p.avatar}</span><b>${esc(p.name)}</b><small>${MT.gradeName(p.grade)}</small>${p.id === S.current() ? '<em>사용 중</em>' : `<button class="btn mini" data-use="${p.id}">바꾸기</button>`}
             <a class="btn mini ghost" href="#/profile/edit/${p.id}">고치기</a><button class="btn mini ghost" data-del="${p.id}">지우기</button></div>`).join('')}
           <div class="row"><a class="btn" href="#/profile/new">➕ 새 프로필</a></div>
         </section>
@@ -1020,7 +1032,7 @@
     if (hard) return { icon: '🏆', text: `${hard.title} 도전 단계`, sub: '실력 별 3개! 응용 문제에 도전해요', href: `#/unit/${hard.id}/practice/hard` };
     const exam = mine.find(u => !(d.exams[u.id] && d.exams[u.id].best >= 90));
     if (exam) return { icon: '📋', text: `${exam.title} 단원 평가`, sub: '90점 이상을 목표로!', href: `#/unit/${exam.id}/exam` };
-    return { icon: '🎉', text: `${me.grade}학년 단원을 모두 끝냈어요!`, sub: '다음 학년을 미리 공부하거나 계산 연습을 해 봐요', href: '#/drill' };
+    return { icon: '🎉', text: `${MT.gradeName(me.grade)} 단원을 모두 끝냈어요!`, sub: '다음 학년을 미리 공부하거나 계산 연습을 해 봐요', href: '#/drill' };
   }
   const recoCard = () => { const r = recommend(); return r ? `<a class="reco" href="${r.href}"><span class="r-icon">${r.icon}</span><div><small>🧭 다음 공부 추천</small><b>${r.text}</b><span>${r.sub}</span></div><span class="r-go">▶</span></a>` : ''; };
 
@@ -1066,7 +1078,7 @@
     $app.innerHTML = header('👨‍👩‍👧 가족 순위', '#/') + `
       <main class="wrap"><p class="lead">이번 주(월~일)에 푼 문제 수로 순위를 정해요.</p>
         ${rows.map((r, i) => `<div class="fam${r.p.id === S.current() ? ' me' : ''}"><span class="f-rank">${medal(i)}</span><span class="p-av">${r.p.avatar}</span>
-          <div class="f-info"><b>${esc(r.p.name)}</b><small>${r.p.grade}학년 · 공부한 날 ${r.w.days}일 · 🔥 ${r.st}일 연속</small></div><span class="f-score">${r.w.solved}<small>문제</small></span></div>`).join('')}
+          <div class="f-info"><b>${esc(r.p.name)}</b><small>${MT.gradeName(r.p.grade)} · 공부한 날 ${r.w.days}일 · 🔥 ${r.st}일 연속</small></div><span class="f-score">${r.w.solved}<small>문제</small></span></div>`).join('')}
         ${rows.length < 2 ? '<p class="empty">가족이 함께 쓰려면 ⚙️ 설정에서 프로필을 더 만들어 보세요.</p>' : ''}
       </main>`;
   }
@@ -1140,7 +1152,7 @@
     if (!s) return viewHome();
     const round = new Set();
     const list = MT.shuffle(s.units.flatMap(u => [[1, 2, 3], [3, 4, 'H']].map(spec => freshProblem(u.id, spec, round))));
-    runExam({ title: `📋 ${gr}학년 ${s.name} 총정리`, back: `#/grade/${gr}`, key: `sem${code}`, list, tag: p => info(p.uid).u.title, again: () => viewSemExam(code) });
+    runExam({ title: `📋 ${MT.gradeName(gr)} ${s.name} 총정리`, back: `#/grade/${gr}`, key: `sem${code}`, list, tag: p => info(p.uid).u.title, again: () => viewSemExam(code) });
   }
 
   // ======================================================================
@@ -1155,7 +1167,7 @@
       $app.innerHTML = header('🖨️ 학습지 인쇄', '#/') + `
         <main class="wrap">
           <section class="card form no-print">
-            <label class="f-label">학년</label><div class="seg">${[2, 3, 4, 5, 6].map(x => `<button class="seg-btn${st.grade === x ? ' on' : ''}" data-g="${x}">${x}학년</button>`).join('')}</div>
+            <label class="f-label">학년</label>${MT.gradeSeg(st.grade)}
             <label class="f-label">단원</label><select id="punit" class="f-input">${units.map(u => `<option value="${u.id}"${u.id === st.unit ? ' selected' : ''}>${u.sem} · ${u.title}</option>`).join('')}</select>
             <label class="f-label">난이도</label><div class="seg">${Object.entries(TIERS).map(([k, t]) => `<button class="seg-btn${st.tier === k ? ' on' : ''}" data-t="${k}">${t.icon} ${t.name}</button>`).join('')}</div>
             <label class="f-label">문제 수</label><div class="seg">${[10, 20].map(x => `<button class="seg-btn${st.n === x ? ' on' : ''}" data-n="${x}">${x}문제</button>`).join('')}</div>
@@ -1180,9 +1192,9 @@
     const list = Array.from({ length: st.n }, (_, i) => {
       return freshProblem(st.unit, t.lv[i % t.lv.length], printRound, { noSave: true });
     });
-    const blank = p => (p.type === 'choice' ? `<div class="ws-choices">${p.choices.map((c, k) => `<span>${'①②③④'[k]} ${c}</span>`).join('')}</div>` : `<div class="ws-ans">답: ____________ ${p.unit || (p.fields ? p.fields.join(' ') : '')}</div>`);
+    const blank = p => (p.type === 'choice' ? `<div class="ws-choices">${p.choices.map((c, k) => `<span>${'①②③④'[k]} ${c}</span>`).join('')}</div>` : `<div class="ws-ans">답: ____________ ${p.unit || (p.labels ? `(${p.labels.join(', ')})` : p.fields ? p.fields.join(' ') : '')}</div>`);
     return `<section class="print-sheet">
-      <div class="ws-head"><h2>${inf.g.grade}학년 ${inf.u.title} · ${t.name}</h2><span>이름: __________ &nbsp; 날짜: ____ 월 ____ 일 &nbsp; 점수: ______</span></div>
+      <div class="ws-head"><h2>${MT.gradeName(inf.g.grade)} ${inf.u.title} · ${t.name}</h2><span>이름: __________ &nbsp; 날짜: ____ 월 ____ 일 &nbsp; 점수: ______</span></div>
       ${list.map((p, i) => `<div class="ws-item"><b class="ws-no">${i + 1}.</b><div class="ws-body"><div class="q-text">${p.q}</div>${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}${blank(p)}</div></div>`).join('')}
       <div class="ws-key"><h2>정답</h2><ol>${list.map(p => `<li>${answerText(p)}</li>`).join('')}</ol></div>
     </section>`;

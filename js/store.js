@@ -153,7 +153,7 @@ MT.store = (() => {
   const noTags = v => String(v == null ? '' : v).replace(/[<>"'&]/g, '').slice(0, 20);
   const safeHtml = v => (typeof v === 'string' ? v.replace(/<\s*\/?\s*(script|iframe|object|embed|link|meta|style)[^>]*>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/javascript:/gi, '') : v);
   function clean(x) {
-    x.profiles = x.profiles.filter(p => p && p.id).map(p => ({ id: noTags(p.id).replace(/[^\w-]/g, ''), name: noTags(p.name), grade: Math.max(2, Math.min(6, +p.grade || 2)), avatar: noTags(p.avatar) || '🦉' }));
+    x.profiles = x.profiles.filter(p => p && p.id).map(p => ({ id: noTags(p.id).replace(/[^\w-]/g, ''), name: noTags(p.name), grade: Math.max(2, Math.min(9, +p.grade || 2)), avatar: noTags(p.avatar) || '🦉' }));
     const data = {};
     for (const [id, d] of Object.entries(x.data || {})) {
       if (!d || typeof d !== 'object') continue;

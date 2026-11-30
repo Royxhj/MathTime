@@ -101,3 +101,12 @@
 .bm.mine { background: linear-gradient(rgba(0, 0, 0, .14), rgba(0, 0, 0, .14)), var(--c); }
 .grades.small .g-name { font-size: 19px; }
 .grade-btn { background: linear-gradient(rgba(0, 0, 0, .1), rgba(0, 0, 0, .1)), var(--c); }
+
+/* 중학교: 학년 단추, 숫자판, 수식 */
+.grades.small.mid { grid-template-columns: repeat(3, 1fr); }
+.seg-name { font-weight: 800; font-size: 15px; margin: 8px 0 6px; opacity: .8; }
+.qpad .wide4 { grid-column: 1 / -1; }
+i.v { font-family: "Times New Roman", Georgia, serif; font-style: italic; font-size: 1.08em; padding: 0 1px; }
+sup { font-size: .65em; line-height: 0; }
+.root { white-space: nowrap; }
+.root > span { border-top: 2px solid currentColor; padding: 0 2px; }

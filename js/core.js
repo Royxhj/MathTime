@@ -4,6 +4,17 @@ window.MT = {
   unit(id, def) { this.units[id] = def; },
 };
 
+// 학년: 2~6은 초등학교, 7~9는 중학교 1~3학년
+MT.gradeName = g => (g > 6 ? `중${g - 6}` : `${g}학년`);
+MT.isMid = p => /^m\d-/.test((p && p.uid) || '');
+// 학년 고르기 단추 (초등학교, 중학교를 나누어 보여 준다)
+MT.gradeSeg = cur => [['초등학교', g => g < 7], ['중학교', g => g > 6]].map(([name, f]) => {
+  const list = MT.curriculum.map(x => x.grade).filter(f);
+  return list.length ? `<div class="seg-name">${name}</div><div class="seg">${list.map(g => `<button class="seg-btn${cur === g ? ' on' : ''}" data-g="${g}">${MT.gradeName(g)}</button>`).join('')}</div>` : '';
+}).join('');
+// 음수 부호를 '−'로 보여 준다
+MT.neg = s => String(s).replace(/-(?=\d)/g, '−');
+
 MT.R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 MT.pick = arr => arr[Math.floor(Math.random() * arr.length)];
 MT.shuffle = arr => {
