@@ -11,7 +11,7 @@
     normal: { name: '실력', icon: '⭐', lv: [[1, 2], [2, 3], [3, 4], [3, 4], [4, 'C']], key: '', desc: '교과서 수준 문제' },
     hard: { name: '도전', icon: '🏆', lv: [[3, 4], [4, 'C'], ['C', 'H'], ['C', 'H'], ['H']], key: '@h', desc: '응용 문제에 도전' },
     deep: { name: '심화', icon: '🔥', lv: [['H'], ['H'], ['H'], ['H', 'T'], ['H', 'T']], key: '@d', desc: '여러 단계로 푸는 어려운 문제' },
-    top: { name: '최상위', icon: '👑', lv: [['T'], ['T', 'H'], ['T'], ['T', 'H'], ['T']], key: '@t', desc: '깊이 생각해야 하는 최고 난도' },
+    top: { name: '최상위', icon: '👑', lv: [['T'], ['T'], ['T'], ['T'], ['T']], key: '@t', desc: '깊이 생각해야 하는 최고 난도' },
   };
 
   // ---------- 문제 만들기: 난이도 고르기 + 같은 문제 반복 막기 ----------
@@ -38,10 +38,12 @@
   function genFor(id, s) {
     const def = MT.units[id];
     if (s === 'C') return MT.challenge[id] ? MT.challenge[id]() : def.problem(4);
-    if (s === 'T' && MT.top && MT.top[id] && MT.top[id].length) return MT.pick(MT.top[id])();
+    // tpl: 어떤 틀로 만든 문제인지 (한 판에서 같은 틀을 피할 때 쓴다)
+    const from = (bank, name) => { const k = MT.R(0, bank.length - 1), p = bank[k](); p.tpl = name + k; return p; };
+    if (s === 'T' && MT.top && MT.top[id] && MT.top[id].length) return from(MT.top[id], 'T');
     if (s === 'H' || s === 'T') {
       const bank = (MT.hard[id] || []).concat(MT.challenge[id] ? [MT.challenge[id]] : []);
-      return bank.length ? MT.pick(bank)() : def.problem(4);
+      return bank.length ? from(bank, 'H') : def.problem(4);
     }
     return def.problem(s);
   }
@@ -58,12 +60,13 @@
       p.lv = LADDER.indexOf(s);
       if (!pick) pick = p;
       if (seen.includes(qKey(p)) && t < 30) continue;
-      if (round && round.has(qSkel(p)) && t < 20) continue;
+      if (round && (round.has(qSkel(p)) || (p.tpl && round.has(id + p.tpl))) && t < 36) continue;
       pick = p;
       break;
     }
     pick.uid = id;
-    if (round) round.add(qSkel(pick));
+    if (round) { round.add(qSkel(pick)); if (pick.tpl) round.add(id + pick.tpl); }
+    delete pick.tpl;
     if (!o.noSave) { d.seen[id] = seen.concat(qKey(pick)).slice(-100); S.save(); }
     return pick;
   }
@@ -1177,6 +1180,7 @@
   const PAIRS = { 을: '을/를', 를: '을/를', 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' };
   const JOSA_RE = /(\d+(?:\.\d+)?)(을|를|이|가|은|는|과|와)(?=[\s.,!?)·:…]|$)/g;
   // 숫자 뒤 '로/으로': 끝자리가 0(십·백…), 3(삼), 6(육)이면 '으로'
+  const BE_RE = /(\d+(?:\.\d+)?)(이에요|예요|이었어요|였어요)/g;
   const RO_RE = /(\d+(?:\.\d+)?)(으로|로)(?=[\s.,!?)·:…]|$)/g;
   const LEAD_RE = /^(을|를|이|가|은|는|과|와)(?=[\s.,!?)·:…]|$)/;
   function fixJosa(root) {
@@ -1185,11 +1189,17 @@
     while (w.nextNode()) nodes.push(w.currentNode);
     for (const t of nodes) {
       if (t.parentElement && t.parentElement.closest('svg, textarea, pre')) continue;
-      let v = t.nodeValue.replace(JOSA_RE, (m, n, pt) => MT.j(n, PAIRS[pt])).replace(RO_RE, (m, n) => n + (/[036]$/.test(n) ? '으로' : '로'));
+      let v = t.nodeValue.replace(JOSA_RE, (m, n, pt) => MT.j(n, PAIRS[pt])).replace(RO_RE, (m, n) => n + (/[036]$/.test(n) ? '으로' : '로')).replace(BE_RE, (m, n, e) => MT.j(n, /었|였/.test(e) ? '이었어요/였어요' : '이에요/예요'));
       const prev = t.previousSibling, lead = v.match(LEAD_RE);
       if (lead && prev && prev.nodeType === 1 && prev.classList.contains('frac')) {
         const n = (prev.querySelector('.fn') || {}).textContent;
         if (/^\d+$/.test((n || '').trim())) v = MT.p(n.trim(), PAIRS[lead[1]]) + v.slice(1);
+      }
+      // 분수 뒤의 이에요/예요
+      const be = v.match(/^(이에요|예요)/);
+      if (be && prev && prev.nodeType === 1 && prev.classList.contains('frac')) {
+        const n = ((prev.querySelector('.fn') || {}).textContent || '').trim();
+        if (/^\d+$/.test(n)) v = MT.p(n, '이에요/예요') + v.slice(be[1].length);
       }
       if (v !== t.nodeValue) t.nodeValue = v;
     }
