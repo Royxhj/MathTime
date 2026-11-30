@@ -152,4 +152,26 @@ MT.curriculum = [
       ] },
     ],
   },
+  {
+    grade: 9, color: '#862e9c', icon: '🎓',
+    semesters: [
+      { name: '1학기', units: [
+        { id: 'm3-sqrt', title: '제곱근과 실수', icon: '🌱' },
+        { id: 'm3-root', title: '근호를 포함한 식의 계산', icon: '🧮' },
+        { id: 'm3-mul', title: '다항식의 곱셈', icon: '✖️' },
+        { id: 'm3-fac', title: '인수분해', icon: '🧩' },
+        { id: 'm3-quad', title: '이차방정식', icon: '🟰' },
+        { id: 'm3-para', title: '이차함수와 그래프', icon: '⛲' },
+        { id: 'm3-para2', title: '이차함수의 활용', icon: '🎢' },
+      ] },
+      { name: '2학기', units: [
+        { id: 'm3-trig', title: '삼각비', icon: '📐' },
+        { id: 'm3-triuse', title: '삼각비의 활용', icon: '🗼' },
+        { id: 'm3-circle', title: '원과 직선', icon: '⭕' },
+        { id: 'm3-angle', title: '원주각', icon: '🎯' },
+        { id: 'm3-disp', title: '산포도', icon: '📊' },
+        { id: 'm3-box', title: '상자그림과 산점도', icon: '📦' },
+      ] },
+    ],
+  },
 ];

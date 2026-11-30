@@ -1276,7 +1276,7 @@
   }
   // ---------- 숫자 뒤 조사 고치기: "8를" → "8을", "분수 + 은/는"도 분자를 보고 고친다 ----------
   const PAIRS = { 을: '을/를', 를: '을/를', 이: '이/가', 가: '이/가', 은: '은/는', 는: '은/는', 과: '과/와', 와: '과/와' };
-  const JOSA_RE = /(\d+(?:\.\d+)?)(을|를|이|가|은|는|과|와)(?=[\s.,!?)·:…]|$)/g;
+  const JOSA_RE = /(\d+(?:\.\d+)?\)?)(을|를|이|가|은|는|과|와)(?=[\s.,!?)·:…]|$)/g;
   // 숫자 뒤 '로/으로': 끝자리가 0(십·백…), 3(삼), 6(육)이면 '으로'
   const BE_RE = /(\d+(?:\.\d+)?)(이에요|예요|이었어요|였어요)/g;
   const RO_RE = /(\d+(?:\.\d+)?)(으로|로)(?=[\s.,!?)·:…]|$)/g;
@@ -1287,11 +1287,16 @@
     while (w.nextNode()) nodes.push(w.currentNode);
     for (const t of nodes) {
       if (t.parentElement && t.parentElement.closest('svg, textarea, pre')) continue;
-      let v = t.nodeValue.replace(JOSA_RE, (m, n, pt) => MT.j(n, PAIRS[pt])).replace(RO_RE, (m, n) => n + (/[036]$/.test(n) ? '으로' : '로')).replace(BE_RE, (m, n, e) => MT.j(n, /었|였/.test(e) ? '이었어요/였어요' : '이에요/예요'));
+      let v = t.nodeValue.replace(JOSA_RE, (m, n, pt) => n + MT.p(n.replace(')', ''), PAIRS[pt])).replace(RO_RE, (m, n) => n + (/[036]$/.test(n) ? '으로' : '로')).replace(BE_RE, (m, n, e) => MT.j(n, /었|였/.test(e) ? '이었어요/였어요' : '이에요/예요'));
       const prev = t.previousSibling, lead = v.match(LEAD_RE);
       if (lead && prev && prev.nodeType === 1 && prev.classList.contains('frac')) {
         const n = (prev.querySelector('.fn') || {}).textContent;
         if (/^\d+$/.test((n || '').trim())) v = MT.p(n.trim(), PAIRS[lead[1]]) + v.slice(1);
+      }
+      // 근호와 순환마디 뒤의 조사
+      if (lead && prev && prev.nodeType === 1 && (prev.classList.contains('root') || prev.classList.contains('rd'))) {
+        const n = (prev.textContent.match(/\d+$/) || [])[0];
+        if (n) v = MT.p(n, PAIRS[lead[1]]) + v.slice(1);
       }
       // 분수 뒤의 이에요/예요
       const be = v.match(/^(이에요|예요)/);

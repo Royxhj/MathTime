@@ -44,7 +44,7 @@ function check(where, p) {
   const num = x => Number.isFinite(x) && (mid || x >= 0);
   if (mid) {
     if (!p.steps.some(x => x.includes('<b>'))) return fail(where, `풀이에 답 표시가 없어요 | ${plain(p.q).slice(0, 60)}`);
-    if (/[{}^√](?!<span>)/.test([p.q, p.hint, ...p.steps, ...(p.choices || [])].join(' ').replace(/<svg[\s\S]*?<\/svg>/g, ''))) return fail(where, `바뀌지 않은 수식이 있어요 | ${[p.q, p.hint, ...p.steps].join(' ').slice(0, 160)}`);
+    if (/[{}^]/.test([p.q, p.hint, ...p.steps, ...(p.choices || [])].join(' ').replace(/<svg[\s\S]*?<\/svg>/g, ''))) return fail(where, `바뀌지 않은 수식이 있어요 | ${[p.q, p.hint, ...p.steps].join(' ').slice(0, 160)}`);
     if (/[-](?=\d)|\+ −|− −|[×÷] −/.test([p.q, ...p.steps].map(plain).join(' | '))) return fail(where, `음수 표시가 이상해요 | ${[p.q, ...p.steps].map(plain).join(' | ').match(/.{0,40}([-](?=\d)|\+ −|− −|[×÷] −).{0,20}/)[0]}`);
     const one = [p.q, p.hint, ...p.steps, ...(p.choices || [])].join(' | ').replace(/<svg[\s\S]*?<\/svg>/g, '').match(/.{0,30}(?:^|[^\d.>])1<i class="v">.{0,20}/);
     if (one) return fail(where, `1을 빼고 써야 해요 | ${one[0]}`);
@@ -169,7 +169,7 @@ function toJs(h) {
   s = s.replace(/<span class="root">√<span>((?:(?!<\/span>)[\s\S])*)<\/span><\/span>/g, 'sqrt[$1]').replace(/<i class="v">([a-z]+)<\/i>/g, (m, w) => [...w].join('*')).replace(/<sup>(.*?)<\/sup>/g, '**($1)').replace(/<\/?b>/g, '');
   while (FRAC.test(s)) s = s.replace(FRAC, '(($1)/($2))');
   return s.replace(/²/g, '**(2)').replace(/³/g, '**(3)').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/')
-    .replace(/(\d|\))\s*(?=[a-z(])/g, '$1*').replace(/([a-z])\s*(?=\()/g, (m, c, i, all) => (all.slice(Math.max(0, i - 3), i + 1) === 'sqrt' ? m : `${c}*`)).replace(/([a-z])(?=sqrt)/g, '$1*').replace(/(\d|\)|\])\s*(?=sqrt)/g, '$1*').replace(/\](?=[\d(a-z])/g, ']*')
+    .replace(/(\d|\))\s*(?=[a-z(])/g, '$1*').replace(/([a-z])\s*(?=\()/g, (m, c, i, all) => (all.slice(Math.max(0, i - 3), i + 1) === 'sqrt' ? m : `${c}*`)).replace(/([a-z])(?=sqrt)/g, '$1*').replace(/(\d|\)|\])\s*(?=sqrt)/g, '$1*').replace(/\](?=[\d(a-z])/g, ']*').replace(/(sin|cos|tan) (\d+)°/g, (m, f, d) => `Math.${f}(${d}*${Math.PI / 180})`)
     .replace(/\*\*\*/g, '**').replace(/\*\*\*/g, '**').replace(/sqrt\[/g, 'Math.sqrt(').replace(/\]/g, ')').replace(/\[/g, '(')
     .replace(/(^|[(=<>≤≥,]\s*)-((?:\d+(?:\.\d+)?|\([^()]*\)|[a-z])\*\*)/g, '$1-1*$2');
 }
@@ -190,7 +190,7 @@ const VERIFY = [
   ['일차식', /^(?!.*(?:어떤|□))(.+?)[를을] 간단히 했을 때, .+$/, p => { const m = p.q.match(/^(.+?)[를을] 간단히 했을 때, (.+)$/);
     return PT.every((x, i) => { const y = PT[(i + 1) % 4], v = ev(m[1], { x, y }); if (!p.labels) { const y2 = ev(m[1], { x: x + 1, y }); return near(y2 - v, ansOf(p)); }
       const t = p.labels.map(l => l.replace(/<[^>]+>/g, '')).map(l => (l.startsWith('x²의') ? x * x : l.startsWith('x의') ? x : l.startsWith('y의') ? y : 1)); return near(v, p.answer.reduce((a, c, k) => a + c * t[k], 0)); }); }],
-  ['계산', /^(.+?)[를을] (?:분배법칙을 이용해 )?계산하세요\.$/, (p, m) => (/…/.test(m[1]) ? null : near(ev(m[1]), ansOf(p)))],
+  ['계산', /^(?:(?:곱셈 공식|인수분해)[를을] 이용해 )?(.+?)[를을] (?:분배법칙을 이용해 )?계산하세요\.$/, (p, m) => (/…/.test(m[1]) ? null : near(ev(m[1]), ansOf(p)))],
   ['식의 값', new RegExp(`^${X} = ([−\\d.]+)일 때, (.+)의 값을 구하세요\\.$`), (p, m) => near(ev(m[2], { x: ev(m[1]) }), ansOf(p))],
   ['거듭제곱', /^([^가-힣]+)의 값을 구하세요\.$/, (p, m) => near(ev(m[1]), ansOf(p))],
 ];

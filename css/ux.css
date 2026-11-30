@@ -109,7 +109,11 @@
 i.v { font-family: "Times New Roman", Georgia, serif; font-style: italic; font-size: 1.08em; padding: 0 1px; }
 sup { font-size: .65em; line-height: 0; }
 .root { white-space: nowrap; }
-.root > span { border-top: 2px solid currentColor; padding: 0 2px; }
+.root > span { display: inline-block; line-height: .86; border-top: 2px solid currentColor; padding: 1px 2px 0; margin-left: -1px; }
+.frac .fd { padding-top: 4px; }
+.frac .fn { align-self: stretch; text-align: center; padding-top: 2px; padding-bottom: 2px; }
+.chain .frac { margin-top: 6px; margin-bottom: 6px; }
 .rd { position: relative; display: inline-block; }
 .rd::before { content: ""; position: absolute; top: 0; left: 50%; width: .16em; height: .16em; margin-left: -.08em; border-radius: 50%; background: currentColor; }
 .in-pair { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 480px) { .slide .dtable th, .slide .dtable td, .q-text .dtable th, .q-text .dtable td { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; padding: 6px 5px; font-size: 15px; min-width: 0; } .slide .dtable, .q-text .dtable { max-width: 100%; } }

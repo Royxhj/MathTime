@@ -5,13 +5,19 @@ MT.M = (() => {
   // ---------- 수식 표시 ----------
   // 글 속의 수식을 바꾼다: {3/4} → 분수, √{12} → 근호, 2^{10} → 거듭제곱, 3˙ → 순환마디의 점, 영어 소문자 → 기울인 문자
   const WORDS = new Set(['cm', 'mm', 'm', 'km', 'g', 'kg', 'mg', 'sin', 'cos', 'tan']);
-  const seg = t => t
+  // 안쪽부터 차례로 바꾼다 (근호 안의 분수, 분수 안의 근호도 된다)
+  const inner = t => {
+    for (let k = 0, old = ''; k < 5 && old !== t; k++) {
+      old = t;
+      t = t.replace(/√\{([^{}]+)\}/g, '\uE002$1\uE003').replace(/\^\{([^{}]+)\}/g, '\uE004$1\uE005').replace(/\{([^{}/]+)\/([^{}/]+)\}/g, '\uE008$1\uE009$2\uE00A');
+    }
+    return t;
+  };
+  const seg = t => inner(t
     .replace(/(^|[^A-Za-z])([a-z]+)(?![A-Za-z])/g, (m, pre, w) => (WORDS.has(w) ? m : `${pre}\uE000${w}\uE001`))
     .replace(/(^|[^\d.])1(?=\uE000)/g, '$1') // 1x → x
-    .replace(/(\d|\uE000[a-z]+\uE001)˙/g, '\uE006$1\uE007')
-    .replace(/√\{([^{}]+)\}/g, '\uE002$1\uE003')
-    .replace(/\^\{([^{}]+)\}/g, '\uE004$1\uE005')
-    .replace(/\{([^{}/]+)\/([^{}/]+)\}/g, (m, a, b) => MT.f(a, b))
+    .replace(/(\d|\uE000[a-z]+\uE001)˙/g, '\uE006$1\uE007'))
+    .replace(/\uE008/g, '<span class="frac"><span class="fn">').replace(/\uE009/g, '</span><span class="fd">').replace(/\uE00A/g, '</span></span>')
     .replace(/\uE000/g, '<i class="v">').replace(/\uE001/g, '</i>')
     .replace(/\uE002/g, '<span class="root">√<span>').replace(/\uE003/g, '</span></span>')
     .replace(/\uE006/g, '<span class="rd">').replace(/\uE007/g, '</span>')
@@ -146,6 +152,7 @@ MT.M = (() => {
     let s = '';
     for (const f of o.fill || []) s += `<polygon points="${[...f].map(k => `${r1(Q[k].x)},${r1(Q[k].y)}`).join(' ')}" fill="#d0ebff" stroke="none"/>`;
     for (const [c, r, a, b, col] of o.arc || []) {
+      if (b - a > 359) { s += `<circle cx="${r1(Q[c].x)}" cy="${r1(Q[c].y)}" r="${r1(r * sc)}" fill="${col || '#d0ebff'}" stroke="${C.ink}" stroke-width="2.5"/>`; continue; }
       const v = Q[c], at = t => `${r1(v.x + r * sc * Math.cos(D.rad(t)))} ${r1(v.y - r * sc * Math.sin(D.rad(t)))}`;
       s += `<path d="M${r1(v.x)} ${r1(v.y)} L${at(a)} A${r1(r * sc)} ${r1(r * sc)} 0 ${b - a > 180 ? 1 : 0} 0 ${at(b)} Z" fill="${col || '#d0ebff'}" stroke="${C.ink}" stroke-width="2.5"/>`;
     }
@@ -193,9 +200,9 @@ MT.M = (() => {
   }
   // 상자그림: rows = [[최솟값, Q1, 중앙값, Q3, 최댓값, 이름], ...]
   function box(min, max, rows, o = {}) {
-    const W = 380, x0 = 54, sc = (W - x0 - 20) / (max - min), X = v => x0 + (v - min) * sc, st = o.step || 5, H = rows.length * 52 + 40;
+    const W = 380, x0 = 54, sc = (W - x0 - 20) / (max - min), X = v => x0 + (v - min) * sc, st = o.step || (max - min > 60 ? 10 : 5), H = rows.length * 52 + 40;
     let s = '';
-    for (let v = min; v <= max; v += st) s += D.line(X(v), 8, X(v), H - 30, { color: '#e3e7eb', sw: 1 }) + label(X(v), H - 16, v, { size: 12, weight: 500 });
+    for (let v = min; v <= max; v += 5) s += D.line(X(v), 8, X(v), H - 30, { color: (v - min) % 10 ? '#eef1f4' : '#ced4da', sw: 1 }) + ((v - min) % st ? '' : label(X(v), H - 16, v, { size: 12, weight: 500 }));
     s += D.line(X(min), H - 30, X(max), H - 30);
     rows.forEach(([a, b, c, d, e, name], i) => {
       const y = 30 + i * 52;
