@@ -130,4 +130,26 @@ MT.curriculum = [
       ] },
     ],
   },
+  {
+    grade: 8, color: '#364fc7', icon: '🛰️',
+    semesters: [
+      { name: '1학기', units: [
+        { id: 'm2-rat', title: '유리수와 순환소수', icon: '🔁' },
+        { id: 'm2-expr', title: '식의 계산', icon: '🔤' },
+        { id: 'm2-ineq', title: '일차부등식', icon: '⚖️' },
+        { id: 'm2-sys', title: '연립일차방정식', icon: '🧩' },
+        { id: 'm2-func', title: '일차함수와 그래프', icon: '📈' },
+        { id: 'm2-line', title: '일차함수와 일차방정식', icon: '✖️' },
+      ] },
+      { name: '2학기', units: [
+        { id: 'm2-tri', title: '삼각형의 성질', icon: '🔺' },
+        { id: 'm2-quad', title: '사각형의 성질', icon: '🔷' },
+        { id: 'm2-sim', title: '도형의 닮음', icon: '🔍' },
+        { id: 'm2-simuse', title: '닮음의 활용', icon: '🗺️' },
+        { id: 'm2-pyth', title: '피타고라스 정리', icon: '📐' },
+        { id: 'm2-count', title: '경우의 수', icon: '🔢' },
+        { id: 'm2-prob', title: '확률', icon: '🎲' },
+      ] },
+    ],
+  },
 ];

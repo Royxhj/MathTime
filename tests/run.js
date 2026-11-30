@@ -46,6 +46,8 @@ function check(where, p) {
     if (!p.steps.some(x => x.includes('<b>'))) return fail(where, `풀이에 답 표시가 없어요 | ${plain(p.q).slice(0, 60)}`);
     if (/[{}^√](?!<span>)/.test([p.q, p.hint, ...p.steps, ...(p.choices || [])].join(' ').replace(/<svg[\s\S]*?<\/svg>/g, ''))) return fail(where, `바뀌지 않은 수식이 있어요 | ${[p.q, p.hint, ...p.steps].join(' ').slice(0, 160)}`);
     if (/[-](?=\d)|\+ −|− −|[×÷] −/.test([p.q, ...p.steps].map(plain).join(' | '))) return fail(where, `음수 표시가 이상해요 | ${[p.q, ...p.steps].map(plain).join(' | ').match(/.{0,40}([-](?=\d)|\+ −|− −|[×÷] −).{0,20}/)[0]}`);
+    const one = [p.q, p.hint, ...p.steps, ...(p.choices || [])].join(' | ').replace(/<svg[\s\S]*?<\/svg>/g, '').match(/.{0,30}(?:^|[^\d.>])1<i class="v">.{0,20}/);
+    if (one) return fail(where, `1을 빼고 써야 해요 | ${one[0]}`);
     if (p.type === 'multi' && p.labels && p.labels.length !== p.answer.length) return fail(where, '칸 이름의 수가 달라요');
     const box = (p.pic || '').match(/viewBox="0 0 ([\d.-]+) ([\d.-]+)"/);
     if (p.pic && box && !(box[1] > 0 && box[2] > 0 && box[1] <= 460 && box[2] <= 380)) return fail(where, `그림 크기가 이상해요 | ${box[0]}`);
@@ -157,6 +159,56 @@ section('경시 (다른 방법으로 다시 풀기)', () => {
   for (const s of SOLVE) if (!hit.get(s[0])) fail('다시 풀기', `맞는 문제가 없어요: ${s[0]}`);
   const pic = B.filter(b => { for (let k = 0; k < 8; k++) { const p = b.gen(); if (p && (p.pic || /<svg|<table/.test(p.q))) return true; } return false; }).length;
   return `유형 ${B.length}개, 다시 풀어 본 유형 ${hit.size}개, 그림 있는 유형 ${pic}개, ${made - a}문제`;
+});
+
+// ---------- 중학교: 문제의 식을 읽고, 적힌 답을 넣어서 맞는지 확인한다 ----------
+const FRAC = /<span class="frac"><span class="fn">((?:(?!<span class="frac">)[\s\S])*?)<\/span><span class="fd">((?:(?!<span class="frac">)[\s\S])*?)<\/span><\/span>/;
+// 화면에 쓰는 수식을 계산할 수 있는 식으로 바꾼다
+function toJs(h) {
+  let s = String(h).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
+  s = s.replace(/<span class="root">√<span>((?:(?!<\/span>)[\s\S])*)<\/span><\/span>/g, 'sqrt[$1]').replace(/<i class="v">([a-z]+)<\/i>/g, (m, w) => [...w].join('*')).replace(/<sup>(.*?)<\/sup>/g, '**($1)').replace(/<\/?b>/g, '');
+  while (FRAC.test(s)) s = s.replace(FRAC, '(($1)/($2))');
+  return s.replace(/²/g, '**(2)').replace(/³/g, '**(3)').replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/')
+    .replace(/(\d|\))\s*(?=[a-z(])/g, '$1*').replace(/([a-z])\s*(?=\()/g, (m, c, i, all) => (all.slice(Math.max(0, i - 3), i + 1) === 'sqrt' ? m : `${c}*`)).replace(/([a-z])(?=sqrt)/g, '$1*').replace(/(\d|\)|\])\s*(?=sqrt)/g, '$1*').replace(/\](?=[\d(a-z])/g, ']*')
+    .replace(/\*\*\*/g, '**').replace(/\*\*\*/g, '**').replace(/sqrt\[/g, 'Math.sqrt(').replace(/\]/g, ')').replace(/\[/g, '(')
+    .replace(/(^|[(=<>≤≥,]\s*)-((?:\d+(?:\.\d+)?|\([^()]*\)|[a-z])\*\*)/g, '$1-1*$2');
+}
+const ev = (e, v = {}) => { const js = toJs(e); if (/[^\d\s.()+\-*/a-zMsqrth]/.test(js)) throw new Error('읽지 못한 글자 ' + js); return Function(...Object.keys(v), `"use strict";return (${js})`)(...Object.values(v)); };
+const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+const OP = { '<': (a, b) => a < b - 1e-9, '>': (a, b) => a > b + 1e-9, '≤': (a, b) => a <= b + 1e-9, '≥': (a, b) => a >= b - 1e-9 };
+const ansOf = p => (p.type === 'fraction' ? p.answer[0] / p.answer[1] : p.answer);
+const holds = (eq, v) => { const [l, r] = eq.split(' = '); return near(ev(l, v), ev(r, v)); };
+const X = '<i class="v">x</i>', PT = [0.7, -1.3, 2.4, 5.1];
+// 이름, 문제 글 모양(html), (문제, 찾은 것) => 맞으면 true
+const VERIFY = [
+  ['방정식', /^방정식 (.+?)[를을] 푸세요\.$/, (p, m) => holds(m[1], { x: ansOf(p) })],
+  ['연립방정식', /^다음 연립방정식을 푸세요\.<br>· (.+?)<br>· (.+)$/, (p, m) => [m[1], m[2]].every(e => holds(e, { x: p.answer[0], y: p.answer[1] }))],
+  ['부등식', /^부등식 (.+?) (&lt;|&gt;|≤|≥) (.+?)[를을] 푸세요\.$/, (p, m) => {
+    const un = s => s.replace('&lt;', '<').replace('&gt;', '>'), c = p.choices[p.answer].replace(/<\/?i[^>]*>/g, '').match(/^x (&lt;|&gt;|≤|≥) (.+)$/), v = ev(c[2]);
+    return [v - 3, v - 0.01, v, v + 0.01, v + 3].every(x => OP[un(m[2])](ev(m[1], { x }), ev(m[3], { x })) === OP[un(c[1])](x, v));
+  }],
+  ['일차식', /^(?!.*(?:어떤|□))(.+?)[를을] 간단히 했을 때, .+$/, p => { const m = p.q.match(/^(.+?)[를을] 간단히 했을 때, (.+)$/);
+    return PT.every((x, i) => { const y = PT[(i + 1) % 4], v = ev(m[1], { x, y }); if (!p.labels) { const y2 = ev(m[1], { x: x + 1, y }); return near(y2 - v, ansOf(p)); }
+      const t = p.labels.map(l => l.replace(/<[^>]+>/g, '')).map(l => (l.startsWith('x²의') ? x * x : l.startsWith('x의') ? x : l.startsWith('y의') ? y : 1)); return near(v, p.answer.reduce((a, c, k) => a + c * t[k], 0)); }); }],
+  ['계산', /^(.+?)[를을] (?:분배법칙을 이용해 )?계산하세요\.$/, (p, m) => (/…/.test(m[1]) ? null : near(ev(m[1]), ansOf(p)))],
+  ['식의 값', new RegExp(`^${X} = ([−\\d.]+)일 때, (.+)의 값을 구하세요\\.$`), (p, m) => near(ev(m[2], { x: ev(m[1]) }), ansOf(p))],
+  ['거듭제곱', /^([^가-힣]+)의 값을 구하세요\.$/, (p, m) => near(ev(m[1]), ansOf(p))],
+];
+section('중학교 (답을 넣어서 확인하기)', () => {
+  const hit = new Map(); let n = 0;
+  for (const u of units.filter(x => x.grade > 6)) for (let lv = 0; lv < 5; lv++) for (let k = 0; k < 120; k++) {
+    const p = tryGen(u.id, () => MT.units[u.id].problem(lv)); if (!p) break;
+    for (const [name, re, f] of VERIFY) {
+      const m = p.q.match(re); if (!m) continue;
+      let ok; try { ok = f(p, m); } catch (e) { fail(`${u.id} 확인(${name})`, `식을 읽지 못했어요 | ${e.message} ${plain(p.q).slice(0, 90)}`); break; }
+      if (ok === null) break;
+      n++; hit.set(name, (hit.get(name) || 0) + 1);
+      if (!ok) fail(`${u.id} 확인(${name})`, `답이 맞지 않아요 | ${plain(p.q).slice(0, 120)} → ${JSON.stringify(p.answer)}`);
+      break;
+    }
+  }
+  for (const [name] of VERIFY) if (!hit.get(name)) fail('중학교 확인', `맞는 문제가 없어요: ${name}`);
+  return [...hit].map(([a, b]) => `${a} ${b}`).join(', ');
 });
 
 section('캐릭터 그림', () => { let n = 0; for (const k of ['bird', 'dino', 'cat', 'dog', 'sea', 'plant', 'bug', 'frog', 'horse']) { const set = new Set(); for (let i = 0; i < 14; i++) { const s = MT.petArt(k, i, 0.5); n++; set.add(s); if (BAD.test(s)) fail(`${k} ${i + 1}단계`, '그림에 이상한 글자가 있어요'); } if (set.size !== 14) fail(k, '똑같이 생긴 단계가 있어요'); } return `${n}장`; });

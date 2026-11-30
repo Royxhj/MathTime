@@ -3,16 +3,19 @@ MT.M = (() => {
   const { R, pick, shuffle, gcd } = MT, D = MT.D, C = D.C;
 
   // ---------- 수식 표시 ----------
-  // 글 속의 수식을 바꾼다: {3/4} → 분수, √{12} → 근호, 2^{10} → 거듭제곱, 영어 소문자 → 기울인 문자
+  // 글 속의 수식을 바꾼다: {3/4} → 분수, √{12} → 근호, 2^{10} → 거듭제곱, 3˙ → 순환마디의 점, 영어 소문자 → 기울인 문자
   const WORDS = new Set(['cm', 'mm', 'm', 'km', 'g', 'kg', 'mg', 'sin', 'cos', 'tan']);
   const seg = t => t
-    .replace(/(^|[^A-Za-z])([a-z]+)(?![A-Za-z])/g, (m, pre, w) => (WORDS.has(w) ? m : `${pre}${w}`))
-    .replace(/√\{([^{}]+)\}/g, '$1')
-    .replace(/\^\{([^{}]+)\}/g, '$1')
+    .replace(/(^|[^A-Za-z])([a-z]+)(?![A-Za-z])/g, (m, pre, w) => (WORDS.has(w) ? m : `${pre}\uE000${w}\uE001`))
+    .replace(/(^|[^\d.])1(?=\uE000)/g, '$1') // 1x → x
+    .replace(/(\d|\uE000[a-z]+\uE001)˙/g, '\uE006$1\uE007')
+    .replace(/√\{([^{}]+)\}/g, '\uE002$1\uE003')
+    .replace(/\^\{([^{}]+)\}/g, '\uE004$1\uE005')
     .replace(/\{([^{}/]+)\/([^{}/]+)\}/g, (m, a, b) => MT.f(a, b))
-    .replace(//g, '<i class="v">').replace(//g, '</i>')
-    .replace(//g, '<span class="root">√<span>').replace(//g, '</span></span>')
-    .replace(//g, '<sup>').replace(//g, '</sup>');
+    .replace(/\uE000/g, '<i class="v">').replace(/\uE001/g, '</i>')
+    .replace(/\uE002/g, '<span class="root">√<span>').replace(/\uE003/g, '</span></span>')
+    .replace(/\uE006/g, '<span class="rd">').replace(/\uE007/g, '</span>')
+    .replace(/\uE004/g, '<sup>').replace(/\uE005/g, '</sup>');
   const math = s => String(s).replace(/ < /g, ' &lt; ').replace(/ > /g, ' &gt; ')
     .split(/(<svg[\s\S]*?<\/svg>|<[^>]+>|&[a-z]+;)/).map((t, i) => (i % 2 ? t : seg(t))).join('');
 

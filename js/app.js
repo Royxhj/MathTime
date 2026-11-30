@@ -168,6 +168,7 @@
     c.querySelectorAll('.frac').forEach(fr => { const [n, d] = fr.children; fr.replaceWith(` ${d.textContent}분의 ${n.textContent} `); });
     // 중학교 수식: 거듭제곱, 근호, 음수
     c.querySelectorAll('sup').forEach(x => x.replaceWith({ 2: '의 제곱 ', 3: '의 세제곱 ' }[x.textContent] || `의 ${x.textContent}제곱 `));
+    c.querySelectorAll('.rd').forEach(x => x.replaceWith(`${x.textContent}땡`));
     c.querySelectorAll('.root').forEach(x => x.replaceWith(` 루트 ${x.textContent.replace('√', '')} `));
     const t = c.textContent
       .replace(/cm²/g, '제곱센티미터').replace(/cm³/g, '세제곱센티미터').replace(/m²/g, '제곱미터').replace(/m³/g, '세제곱미터').replace(/²/g, '의 제곱 ').replace(/³/g, '의 세제곱 ')
@@ -382,7 +383,7 @@
     const fracIn = `<div class="frac-in"><input id="an" class="ans small" inputmode="${im('numeric')}" autocomplete="off" placeholder="분자" aria-label="분자"><div class="bar"></div><input id="ad" class="ans small" inputmode="${im('numeric')}" autocomplete="off" placeholder="분모" aria-label="분모"></div>`;
     if (p.type === 'fraction') return `<div class="ans-row"><span class="ans-label">답</span>${fracIn}${unit}</div>`;
     if (p.type === 'mixed') return `<div class="ans-row"><span class="ans-label">답</span><input id="aw" class="ans small" inputmode="numeric" autocomplete="off" placeholder="자연수" aria-label="자연수 부분">${fracIn}${unit}</div><div class="ans-note">자연수 부분이 없으면 비워 두세요.</div>`;
-    if (p.type === 'multi') return `<div class="ans-row"><span class="ans-label">답</span>${p.fields.map((fl, k) => `${p.labels ? `<span class="unit">${p.labels[k]}</span>` : ''}<input id="f${k}" class="ans small" inputmode="${im('decimal')}" autocomplete="off" placeholder="?" aria-label="${p.labels ? p.labels[k].replace(/<[^>]+>/g, '') : fl}"><span class="unit">${fl}</span>`).join('')}</div>`;
+    if (p.type === 'multi') return `<div class="ans-row"><span class="ans-label">답</span>${p.fields.map((fl, k) => `${p.labels ? `<span class="in-pair"><span class="unit">${p.labels[k]}</span>` : ''}<input id="f${k}" class="ans small" inputmode="${im('decimal')}" autocomplete="off" placeholder="?" aria-label="${p.labels ? p.labels[k].replace(/<[^>]+>/g, '') : fl}"><span class="unit">${fl}</span>${p.labels ? '</span>' : ''}`).join('')}</div>`;
     return `<div class="ans-row"><span class="ans-label">답</span><input id="ans" class="ans" inputmode="${im('decimal')}" autocomplete="off" placeholder="?" aria-label="답">${unit}</div>`;
   }
   const stepsHTML = p => `<ol class="steps">${p.steps.map(s => `<li>${s}</li>`).join('')}</ol>`;

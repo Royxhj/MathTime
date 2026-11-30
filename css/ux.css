@@ -110,3 +110,6 @@ i.v { font-family: "Times New Roman", Georgia, serif; font-style: italic; font-s
 sup { font-size: .65em; line-height: 0; }
 .root { white-space: nowrap; }
 .root > span { border-top: 2px solid currentColor; padding: 0 2px; }
+.rd { position: relative; display: inline-block; }
+.rd::before { content: ""; position: absolute; top: 0; left: 50%; width: .16em; height: .16em; margin-left: -.08em; border-radius: 50%; background: currentColor; }
+.in-pair { display: inline-flex; align-items: center; gap: 8px; }
