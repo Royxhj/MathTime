@@ -71,6 +71,55 @@
     return pick;
   }
 
+  // ---------- 오답 복습: 같은 유형을 새 숫자로 ----------
+  // 두 글이 얼마나 비슷한지 (0~1). 숫자는 무시하고 이웃한 두 글자씩 비교한다
+  const pairsOf = t => { const m = new Map(), x = t.replace(/\s+/g, ''); for (let i = 0; i < x.length - 1; i++) { const k = x.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; };
+  const alike = (A, B) => { let same = 0, a = 0, b = 0; A.forEach((n, k) => { a += n; same += Math.min(n, B.get(k) || 0); }); B.forEach(n => (b += n)); return a + b ? (2 * same) / (a + b) : 1; };
+  const kindOf = p => (['number', 'fraction', 'mixed'].includes(p.type) ? 'num' : p.type) + '|' + (p.unit || '') + '|' + (p.fields || []).map(x => (x && x.label) || (typeof x === 'string' ? x : '')).join();
+  // 틀린 문제와 가장 비슷한 문제를 같은 단원의 모든 문제 틀에서 찾는다. 숫자까지 같으면 안 되고, 비슷한 것이 없으면 null
+  function variantOf(w) {
+    // 육각형·오각형처럼 이름만 다른 다각형은 숫자만 다른 것으로 본다
+    const skel = p => qSkel(p).replace(/[삼사오육칠팔구십]각(?=형|기둥|뿔)/g, '#각');
+    const p0 = w.p, sk0 = skel(p0), base = pairsOf(sk0), kind = kindOf(p0), id = w.uid, gens = [];
+    // 글, 그림, 보기(순서는 상관없이)가 모두 같으면 같은 문제
+    const full = p => [p.q, p.pic || '', ...(p.choices || []).slice().sort()].join('|'), full0 = full(p0);
+    // 숫자가 없는 문제는 개념을 묻는 것이라(선대칭·점대칭처럼) 글이 똑같을 때만 바꾼다
+    const exact = !sk0.includes('#');
+    if (id === 'contest') MT.contest.BANK.forEach(b => gens.push([-1, b.gen, 8]));
+    else if (MT.units[id]) {
+      for (let lv = 0; lv < 5; lv++) gens.push([lv, () => MT.units[id].problem(lv), 30]);
+      if (MT.challenge[id]) gens.push([5, MT.challenge[id], 8]);
+      (MT.hard[id] || []).forEach(g => gens.push([6, g, 8]));
+      ((MT.top || {})[id] || []).forEach(g => gens.push([7, g, 8]));
+    }
+    let best = [], top = 0.7;
+    for (const [lv, gen, n] of gens) for (let k = 0; k < n; k++) {
+      let p = null;
+      try { p = gen(); } catch { /* 만들지 못하면 넘어간다 */ }
+      if (!p || kindOf(p) !== kind || full(p) === full0) continue;
+      const sk = skel(p), near = sk === sk0 ? 1 : exact ? 0 : alike(pairsOf(sk), base);
+      if (near < 0.7) continue;
+      // 글이 똑같이 비슷하면 원래와 같은 난이도를 고른다
+      const sc = near + (p0.lv >= 0 && p0.lv === lv ? 0.02 : 0);
+      if (sc > top + 1e-9) { top = sc; best = [p]; } else if (Math.abs(sc - top) <= 1e-9) best.push(p);
+    }
+    return best.length ? MT.pick(best) : null;
+  }
+  // 오답 하나를 복습 문제로. early: 복습할 날이 되기 전에 미리 연습하는 것
+  // 바꿀 문제가 없으면 원래 문제를 내고, 보기는 순서를 섞어서 자리를 외워 맞히지 못하게 한다
+  function reviewProblem(w, early = false) {
+    const v = variantOf(w), p = JSON.parse(JSON.stringify(v || w.p));
+    if (!v && p.type === 'choice') { const right = p.choices[p.answer]; p.choices = MT.shuffle(p.choices.slice()); p.answer = p.choices.indexOf(right); }
+    return { ...p, uid: w.uid, fromWrong: true, wrongId: w.id, early };
+  }
+  function reviewDone(p, firstTry) {
+    if (!p.wrongId) return;
+    if (p.early) { if (firstTry) MT.ev.bump('review'); return; }
+    const r = S.reviewWrong(p.wrongId, firstTry);
+    if (!r) return;
+    toast(r.done ? '🎓 세 번 모두 맞혀서 이 문제는 <b>졸업</b>이에요!' : firstTry ? `📅 잘했어요! <b>${r.days}일 뒤</b>에 다시 풀어요.` : '📅 괜찮아요. <b>내일</b>부터 다시 복습해요.');
+  }
+
   const $ = s => $app.querySelector(s);
   const stars = n => `<span class="stars">${'★'.repeat(n)}<span class="off">${'☆'.repeat(3 - n)}</span></span>`;
   const header = (title, back) => `
@@ -200,10 +249,11 @@
         <div id="installBox"></div>
         <nav class="big-menu">
           <a class="bm today${doneToday ? ' done' : ''}" href="#/today"><span>☀️</span><b>오늘의 학습</b><small>${doneToday ? '오늘 완료! ✅ 한 번 더 해도 돼요' : `${TODAY_N}문제 · 약 5분`}</small></a>
-          <a class="bm wrong" href="#/wrong"><span>📝</span><b>오답노트</b><small>${d.wrong.length ? `다시 풀 문제 ${d.wrong.length}개` : '틀린 문제가 없어요'}</small></a>
+          <a class="bm wrong" href="#/wrong"><span>📝</span><b>오답노트</b><small>${S.dueWrong().length ? `오늘 복습할 문제 ${S.dueWrong().length}개` : d.wrong.length ? '오늘 복습할 문제가 없어요' : '틀린 문제가 없어요'}</small></a>
           <a class="bm mine" href="#/grade/${me.grade}" style="--c:${g ? g.color : '#ff8787'}"><span>${g ? g.icon : '📚'}</span><b>${me.grade}학년 공부하기</b><small>개념 배우기 · 문제 풀기</small></a>
           <a class="bm drill" href="#/drill"><span>⚡</span><b>계산 연습</b><small>1분 동안 빠르게!</small></a>
         </nav>
+        ${MT.keep.card()}
         ${MT.ev.homeCard()}
         <a class="card contest-card" href="#/contest"><span class="mc-icon">🧠</span><span class="mc-body"><b>경시·추론 문제</b><small>최상위보다 어려운 대회 문제 · 논리, 경우의 수, 규칙 찾기</small></span><span class="go">▶</span></a>
         ${recoCard()}
@@ -226,6 +276,7 @@
           <a href="#/settings">⚙️<span>설정</span></a>
         </nav>
       </main>`;
+    MT.keep.mountCard($app);
     renderInstall();
   }
 
@@ -647,7 +698,7 @@
     if (!me) return viewHome();
     const d = S.data();
     // 경시 문제는 오래 걸려서 오늘의 학습 복습에는 넣지 않는다
-    const review = d.wrong.filter(w => w.uid !== 'contest').slice(0, 3).map(w => ({ ...JSON.parse(JSON.stringify(w.p)), uid: w.uid, fromWrong: true, wrongId: w.id }));
+    const review = S.dueWrong().filter(w => w.uid !== 'contest').slice(0, 3).map(w => reviewProblem(w));
     const mine = allUnits().filter(u => u.grade === me.grade).concat(me.grade ? [] : allUnits());
     const studied = mine.filter(u => d.stats[u.id] || d.stars[u.id]);
     const pool = studied.length >= 2 ? studied : mine;
@@ -662,7 +713,7 @@
       title: '☀️ 오늘의 학습', back: '#/', total: list.length,
       next: i => list[i],
       tag: p => (p.fromWrong ? '📝 오답 복습 · ' : '') + unitName(p.uid),
-      onDone: (p, firstTry) => { if (p.wrongId && S.reviewWrong(p.wrongId, firstTry)) toast('🎓 오답노트 문제를 <b>졸업</b>했어요!'); },
+      onDone: reviewDone,
       finish: rs => {
         S.data().todayDone[S.dayKey()] = true;
         S.save();
@@ -678,30 +729,36 @@
   // ---------- 오답노트 ----------
   function viewWrong(kind = 'all') {
     const d = S.data(), KIND = { all: ['전체', () => true], unit: ['단원', w => w.uid !== 'contest'], contest: ['🧠 경시', w => w.uid === 'contest'] };
-    const list = d.wrong.filter(KIND[kind][1]);
+    const list = d.wrong.filter(KIND[kind][1]), due = S.dueWrong().filter(KIND[kind][1]), t = S.dayKey(), N = 10;
+    const day = k => { const [, m, dd] = k.split('-').map(Number); return k <= t ? '오늘 복습' : k === S.addDays(t, 1) ? '내일' : `${m}월 ${dd}일`; };
+    const soon = list.map(w => w.due).sort()[0];
+    const shown = list.slice().sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
     $app.innerHTML = header('📝 오답노트', '#/') + `
       <main class="wrap">
         <section class="card wrong-head">
-          <p>틀린 문제를 모아 두었어요. <b>연속 2번</b> 맞히면 졸업해서 노트에서 빠져요. 🎓</p>
+          <p>틀린 문제와 <b>같은 유형</b>을 되도록 <b>새 숫자</b>로 다시 풀어요. 틀린 날부터 <b>1일 → 3일 → 7일</b> 간격으로 세 번 모두 한 번에 맞히면 졸업해요. 🎓</p>
           <p class="u-stat">지금까지 졸업한 문제: <b>${d.graduated}</b>개</p>
-          ${list.length ? `<div class="row"><button class="btn primary" id="review">✏️ 다시 풀기 (${Math.min(10, list.length)}문제)</button></div>` : `<p class="empty">${kind === 'all' || !d.wrong.length ? '틀린 문제가 하나도 없어요! 👍' : '여기에는 틀린 문제가 없어요! 👍'}</p>`}
+          ${!list.length ? `<p class="empty">${kind === 'all' || !d.wrong.length ? '틀린 문제가 하나도 없어요! 👍' : '여기에는 틀린 문제가 없어요! 👍'}</p>`
+            : due.length ? `<div class="row"><button class="btn primary" id="review">✏️ 오늘 복습하기 (${Math.min(N, due.length)}문제)</button></div>${due.length > N ? `<p class="caption">오늘 복습할 문제는 모두 ${due.length}개예요. ${N}문제씩 나누어 풀어요.</p>` : ''}`
+            : `<p class="empty">오늘 복습할 문제는 없어요! 다음 복습은 <b>${day(soon)}</b>이에요.</p><div class="row"><button class="btn" id="early">💪 미리 연습하기 (${Math.min(N, list.length)}문제)</button></div><p class="caption">미리 연습은 복습 횟수에 들어가지 않아요. 틀려도 처음으로 돌아가지 않아요.</p>`}
         </section>
         <div class="seg wrong-seg">${Object.entries(KIND).map(([k, [n, f]]) => `<button class="seg-btn${k === kind ? ' on' : ''}" data-wk="${k}" aria-pressed="${k === kind}">${n} ${d.wrong.filter(f).length}</button>`).join('')}</div>
-        ${list.map(w => `<div class="wrong-item"><div><b>${unitName(w.uid)}</b><div class="w-q">${w.p.q.replace(/<svg[\s\S]*?<\/svg>|<table[\s\S]*?<\/table>/g, ' ').replace(/<br>/g, ' ').replace(/<(?!span|\/span)[^>]+>/g, '')}</div></div>
-          <div class="w-right"><span class="w-streak" title="연속으로 맞힌 횟수">${'●'.repeat(w.streak)}${'○'.repeat(2 - w.streak)}</span><button class="w-del" data-id="${w.id}" aria-label="지우기">✕</button></div></div>`).reverse().join('')}
+        ${shown.map(w => `<div class="wrong-item"><div><b>${unitName(w.uid)}</b><div class="w-q">${w.p.q.replace(/<svg[\s\S]*?<\/svg>|<table[\s\S]*?<\/table>/g, ' ').replace(/<br>/g, ' ').replace(/<(?!span|\/span)[^>]+>/g, '')}</div></div>
+          <div class="w-right"><span class="w-streak" role="img" aria-label="복습 3번 중 ${w.stage}번 성공">${'●'.repeat(w.stage)}${'○'.repeat(S.REVIEW.length - w.stage)}</span><small class="w-due${w.due <= t ? ' now' : ''}">${day(w.due)}</small><button class="w-del" data-id="${w.id}" aria-label="지우기">✕</button></div></div>`).join('')}
       </main>`;
     $app.querySelectorAll('.w-del').forEach(b => (b.onclick = () => { if (!confirm('이 문제를 오답노트에서 지울까요?')) return; d.wrong = d.wrong.filter(x => x.id !== b.dataset.id); S.save(); viewWrong(kind); }));
     $app.querySelectorAll('[data-wk]').forEach(b => (b.onclick = () => viewWrong(b.dataset.wk)));
-    const rv = $('#review');
-    if (rv) rv.onclick = () => {
-      const items = list.slice(0, 10).map(w => ({ ...JSON.parse(JSON.stringify(w.p)), uid: w.uid, fromWrong: true, wrongId: w.id }));
+    const start = (ws, early) => {
+      const items = ws.slice(0, N).map(w => reviewProblem(w, early));
       runQuiz({
-        title: '📝 오답 다시 풀기', back: '#/wrong', total: items.length, next: i => items[i], tag: p => unitName(p.uid),
-        onDone: (p, firstTry) => { if (S.reviewWrong(p.wrongId, firstTry)) toast('🎓 이 문제는 <b>졸업</b>이에요!'); },
-        finish: rs => `<section class="card result"><div class="big-emoji">📝</div><h2>복습 끝!</h2><p>${items.length}문제 중 <b>${rs.filter(r => r === 1).length}</b>문제를 한 번에 맞혔어요.</p>
-          <p>남은 오답: <b>${S.data().wrong.length}</b>개 · 졸업: <b>${S.data().graduated}</b>개</p><div class="row wrap-row"><a class="btn primary" href="#/wrong">📝 오답노트로</a><a class="btn" href="#/">🏠 처음으로</a></div></section>`,
+        title: early ? '💪 미리 연습하기' : '📝 오늘의 오답 복습', back: '#/wrong', total: items.length, next: i => items[i], tag: p => unitName(p.uid),
+        onDone: reviewDone,
+        finish: rs => `<section class="card result"><div class="big-emoji">📝</div><h2>${early ? '연습 끝!' : '복습 끝!'}</h2><p>${items.length}문제 중 <b>${rs.filter(r => r === 1).length}</b>문제를 한 번에 맞혔어요.</p>
+          <p>오늘 남은 복습: <b>${S.dueWrong().length}</b>개 · 오답노트: <b>${S.data().wrong.length}</b>개 · 졸업: <b>${S.data().graduated}</b>개</p><div class="row wrap-row"><a class="btn primary" href="#/wrong">📝 오답노트로</a><a class="btn" href="#/">🏠 처음으로</a></div></section>`,
       });
     };
+    if ($('#review')) $('#review').onclick = () => start(due, false);
+    if ($('#early')) $('#early').onclick = () => start(MT.shuffle(list.slice()), true);
   }
 
   // ======================================================================
@@ -848,13 +905,16 @@
             <div class="row wrap-row"><button class="btn" id="repCopy">📋 내용 복사하기</button><button class="btn ghost" id="repClear">모두 지우기</button></div>
             <p class="caption">복사해서 보내 주시면 문제를 고칠 수 있어요.</p>` : '<p class="empty">아직 신고된 문제가 없어요.</p>'}
         </section>
-        <h2 class="sec-title">💾 기록 백업</h2>
+        <h2 class="sec-title" id="backup">💾 기록 백업</h2>
         <section class="card">
-          <p>학습 기록은 이 기기의 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 파일로 저장해 두세요.</p>
+          <p>학습 기록은 이 기기의 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 파일로 저장해 두세요. <b>일주일에 한 번</b> 백업하면 좋아요.</p>
+          <p class="u-stat" id="bkLast">${MT.keep.lastText()}</p>
           <div class="row wrap-row"><button class="btn primary" id="exportBtn">📤 기록을 파일로 저장</button><button class="btn" id="importBtn">📥 파일에서 불러오기</button><button class="btn" id="mergeBtn">🔗 다른 기기 기록 합치기</button></div>
           <p class="caption"><b>불러오기</b>: 지금 기록을 파일 기록으로 바꿔요. <b>합치기</b>: 다른 기기에서 저장한 파일을 지금 기록에 더해요. 이름과 학년이 같으면 같은 사람으로 합쳐요.</p>
           <input type="file" id="importFile" accept=".json,application/json" hidden>
-          <p class="f-err" id="bkMsg"></p>
+          <p class="f-err" id="bkMsg" role="status"></p>
+          ${S.broken() ? '<p class="caption">⚠️ 읽지 못한 예전 기록이 있어서 원본을 남겨 두었어요. 파일로 저장해 두면 고칠 수 있는지 확인해 볼 수 있어요.</p><div class="row"><button class="btn ghost" id="brokenBtn">📄 읽지 못한 기록 저장하기</button></div>' : ''}
+          <p class="caption" id="keepState"></p><div class="row"><button class="btn ghost" id="keepAsk" hidden>🔒 기록 보호 요청하기</button></div>
         </section>
         <h2 class="sec-title">프로필</h2>
         <section class="card">
@@ -868,15 +928,19 @@
     $app.querySelectorAll('[data-sound]').forEach(b => (b.onclick = () => { S.setSetting('sound', b.dataset.sound === 'true'); MT.fx.right(); viewSettings(); }));
     $app.querySelectorAll('[data-pad]').forEach(b => (b.onclick = () => { S.setSetting('keypad', b.dataset.pad); viewSettings(); }));
     $('#exportBtn').onclick = () => {
-      const blob = new Blob([JSON.stringify(S.exportAll(), null, 1)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `수학시간-기록-${S.dayKey()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      MT.keep.backup();
+      $('#bkLast').textContent = MT.keep.lastText();
       $('#bkMsg').textContent = '✅ 파일로 저장했어요. 다운로드 폴더를 확인해 보세요.';
     };
+    if ($('#brokenBtn')) $('#brokenBtn').onclick = () => MT.keep.saveBroken();
+    const showKeep = (st, asked) => {
+      const el = $('#keepState');
+      if (!el) return; // 그사이 다른 화면으로 옮긴 경우
+      el.textContent = { on: '🔒 브라우저가 기록을 보호하고 있어요. 공간이 모자라도 저절로 지우지 않아요. 직접 지우면 사라지니 백업은 꼭 해 주세요.', off: asked ? '브라우저가 아직 보호를 허락하지 않았어요. 앱을 설치하거나 자주 쓰면 허락될 수 있어요. 백업은 꼭 해 주세요.' : '공간이 많이 모자라면 브라우저가 기록을 지울 수도 있어요.', none: '이 브라우저는 기록 보호를 지원하지 않아요. 백업을 꼭 해 주세요.' }[st];
+      $('#keepAsk').hidden = st !== 'off';
+    };
+    MT.keep.status().then(st => showKeep(st, false));
+    $('#keepAsk').onclick = () => MT.keep.protect().then(st => showKeep(st, true));
     let mode = 'replace';
     $('#importBtn').onclick = () => { mode = 'replace'; $('#importFile').click(); };
     $('#mergeBtn').onclick = () => { mode = 'merge'; $('#importFile').click(); };
@@ -924,7 +988,8 @@
     if (!me) return null;
     const mine = allUnits().filter(u => u.grade === me.grade);
     const acc = id => { const s = d.stats[id]; return s && s.solved >= 3 ? s.correct / s.solved : null; };
-    if (d.wrong.length >= 5) return { icon: '📝', text: `오답노트에 다시 풀 문제가 ${d.wrong.length}개 있어요`, sub: '틀린 문제부터 졸업시켜 볼까요?', href: '#/wrong' };
+    const due = S.dueWrong().length;
+    if (due >= 3) return { icon: '📝', text: `오늘 복습할 오답이 ${due}개 있어요`, sub: '틀린 문제부터 졸업시켜 볼까요?', href: '#/wrong' };
     const weak = mine.filter(u => acc(u.id) !== null && acc(u.id) < 0.6).sort((a, b) => acc(a.id) - acc(b.id))[0];
     if (weak) return { icon: '📖', text: `${weak.title} 정답률이 ${Math.round(acc(weak.id) * 100)}%예요`, sub: '개념을 다시 보고 🌱 기본 단계부터 풀어 봐요', href: `#/unit/${weak.id}/learn/0` };
     const mid = mine.find(u => d.stars[u.id] >= 1 && d.stars[u.id] < 3);
@@ -1166,7 +1231,7 @@
       case 'drill': return h[1] ? viewDrill(h[1]) : viewDrills();
       case 'badges': return viewBadges();
       case 'report': return viewReport();
-      case 'settings': return viewSettings();
+      case 'settings': viewSettings(); if (h[1] === 'backup') $('#backup').scrollIntoView(); return;
       case 'profiles': return viewProfiles();
       case 'profile': return viewProfileForm(h[1] === 'edit' ? h[2] : null);
       case 'goal': return viewGoal();
@@ -1208,7 +1273,7 @@
     .observe($app, { childList: true, subtree: true });
   MT.fixJosa = fixJosa;
 
-  MT.ui = { freshProblem, app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
+  MT.ui = { freshProblem, variantOf, app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
   applySettings();
   window.addEventListener('hashchange', route);
   route();

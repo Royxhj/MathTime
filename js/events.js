@@ -81,7 +81,7 @@
     if (msg.length) setTimeout(() => toast(msg.join('<br>')), 700);
   };
   const rw = S.reviewWrong;
-  S.reviewWrong = (id, firstTry) => { const r = rw(id, firstTry); if (firstTry) bump('review'); return r; };
+  S.reviewWrong = (id, firstTry) => { const r = rw(id, firstTry); if (firstTry && r) bump('review'); return r; };
   const rd = S.recordDrill;
   S.recordDrill = (...a) => { const r = rd(...a); bump('drill'); return r; };
   const re = S.recordExam;

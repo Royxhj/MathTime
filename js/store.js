@@ -2,18 +2,25 @@
 MT.store = (() => {
   const KEY = 'mathtime-v2';
   const OLD_KEY = 'mathtime-progress-v1';
-  const WRONG_MAX = 60;
+  const WRONG_MAX = 120;
+  // 오답 복습 간격(일): 틀린 날부터 1일 뒤, 맞히면 3일 뒤, 또 맞히면 7일 뒤. 세 번 모두 맞히면 졸업
+  const REVIEW = [1, 3, 7];
   const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, active: 'bird', list: {}, owned: [] }, seen: {}, ev: {}, skill: {}, room: { own: [], use: {} } });
 
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const addDays = (key, k) => { const [y, m, d] = key.split('-').map(Number); return dayKey(new Date(y, m - 1, d + k)); };
 
+  const BROKEN = KEY + '-broken';
   function load() {
+    let raw = null;
     try {
-      const d = JSON.parse(localStorage.getItem(KEY));
+      raw = localStorage.getItem(KEY);
+      const d = JSON.parse(raw);
       if (d && Array.isArray(d.profiles)) return d;
-    } catch { /* 처음 */ }
+    } catch { /* 아래에서 원본을 남긴다 */ }
+    // 저장된 기록을 읽지 못하면, 새 기록으로 덮어쓰기 전에 원본을 따로 남긴다
+    if (raw) try { localStorage.setItem(BROKEN, raw); } catch { /* 공간이 없으면 남기지 못한다 */ }
     const d = { profiles: [], current: null, data: {}, settings: { theme: 'light', font: 'm' } };
     // 예전 별점 기록이 있으면 첫 프로필로 옮긴다
     try {
@@ -30,15 +37,19 @@ MT.store = (() => {
   let db = load();
   // 저장 공간이 꽉 차면 오래된 오답의 그림부터 비우고 다시 저장한다
   const save = () => {
+    let before = null; // 오답을 비우기 전 상태. 끝내 저장하지 못하면 되돌린다
     for (let tries = 0; tries < 6; tries++) {
       try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch {
+        before = before || JSON.stringify(Object.entries(db.data).map(([id, d]) => [id, d.wrong || []]));
         const all = Object.values(db.data).flatMap(d => d.wrong || []);
         const withPic = all.filter(w => w.p && w.p.pic).sort((a, b) => (a.added < b.added ? -1 : 1));
         if (withPic.length) withPic.slice(0, Math.ceil(withPic.length / 2)).forEach(w => { w.p.pic = ''; });
         else if (all.length) for (const d of Object.values(db.data)) if (d.wrong) d.wrong.splice(0, Math.ceil(d.wrong.length / 2));
-        else return false;
+        else break;
       }
     }
+    if (before) for (const [id, wrong] of JSON.parse(before)) if (db.data[id]) db.data[id].wrong = wrong;
+    window.dispatchEvent(new Event('mt-savefail'));
     return false;
   };
   save();
@@ -51,6 +62,8 @@ MT.store = (() => {
     for (const k of Object.keys(blank())) if (d[k] == null) d[k] = blank()[k];
     // 예전 캐릭터(하나뿐이던 때) 기록을 새 모양으로 옮긴다: 먹이는 함께, 레벨은 '새' 캐릭터로
     if (d.pet && !d.pet.list) { const o = d.pet; d.pet = { food: o.food || 0, active: 'bird', list: { bird: { xp: o.xp || 0, level: o.level || 1, wear: o.wear || '' } } }; }
+    // 예전 오답(연속 2번 맞히면 졸업하던 때)을 날짜 복습으로 옮긴다: 바로 복습할 수 있게 하고, 한 번 맞힌 것은 한 단계 올려 준다
+    for (const w of d.wrong) if (!(w.stage >= 0) || !w.due) { w.stage = w.streak >= 1 ? 1 : 0; w.due = dayKey(); delete w.streak; }
     return d;
   };
 
@@ -86,20 +99,27 @@ MT.store = (() => {
   }
   function addWrong(uid, p) {
     const d = data();
-    if (d.wrong.some(w => w.uid === uid && w.p.q === p.q)) return;
+    const due = addDays(dayKey(), REVIEW[0]), same = d.wrong.find(w => w.uid === uid && w.p.q === p.q && w.p.pic === p.pic);
+    if (same) { same.stage = 0; same.due = due; return; }
     const snap = JSON.parse(JSON.stringify(p));
-    d.wrong.push({ id: 'w' + Date.now() + Math.floor(Math.random() * 1000), uid, p: snap, streak: 0, added: dayKey() });
+    d.wrong.push({ id: 'w' + Date.now() + Math.floor(Math.random() * 1000), uid, p: snap, stage: 0, due, added: dayKey() });
     if (d.wrong.length > WRONG_MAX) d.wrong.splice(0, d.wrong.length - WRONG_MAX);
   }
-  // 오답노트 문제를 다시 풀었을 때. 연속 2번 맞히면 졸업
+  // 오늘 복습할 오답 (오래 기다린 것부터). 기기 날짜가 잘못되어 너무 먼 날로 잡힌 것은 앞당긴다
+  function dueWrong() {
+    const d = data(), t = dayKey(), far = addDays(t, REVIEW[REVIEW.length - 1]);
+    for (const w of d.wrong) if (w.due > far) w.due = far;
+    return d.wrong.filter(w => w.due <= t).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
+  }
+  // 오답을 복습했을 때. 한 번에 맞히면 다음 간격으로 넘어가고, 틀리면 처음부터. 복습할 날이 안 되었으면 null
   function reviewWrong(id, firstTry) {
-    const d = data(), w = d.wrong.find(x => x.id === id);
-    if (!w) return false;
-    w.streak = firstTry ? w.streak + 1 : 0;
-    let graduated = false;
-    if (w.streak >= 2) { d.wrong = d.wrong.filter(x => x.id !== id); d.graduated++; graduated = true; }
+    const d = data(), t = dayKey(), w = d.wrong.find(x => x.id === id);
+    if (!w || w.due > t) return null;
+    w.stage = firstTry ? w.stage + 1 : 0;
+    const done = w.stage >= REVIEW.length;
+    if (done) { d.wrong = d.wrong.filter(x => x.id !== id); d.graduated++; } else w.due = addDays(t, REVIEW[w.stage]);
     save();
-    return graduated;
+    return { done, days: done ? 0 : REVIEW[w.stage] };
   }
 
   // 계산 연습 결과: 최고 기록과 오늘 푼 문제 수
@@ -142,7 +162,7 @@ MT.store = (() => {
       d.contest = { lo: Math.max(0, Math.min(100, +(d.contest && d.contest.lo) || 0)), hi: Math.max(0, Math.min(100, +(d.contest && d.contest.hi) || 0)) };
       if (d.pet) { d.pet.wear = noTags(d.pet.wear); for (const v of Object.values(d.pet.list || {})) if (v) v.wear = noTags(v.wear); d.pet.owned = (Array.isArray(d.pet.owned) ? d.pet.owned : []).map(noTags).slice(0, 40); if (d.pet.active) d.pet.active = noTags(d.pet.active).replace(/[^\w]/g, ''); }
       for (const w of d.wrong || []) if (w && w.p) for (const k of ['q', 'pic', 'hint', 'answerText']) w.p[k] = safeHtml(w.p[k]);
-      for (const w of d.wrong || []) if (w && w.p) { w.p.steps = (w.p.steps || []).map(safeHtml); w.p.choices = w.p.choices && w.p.choices.map(safeHtml); w.id = noTags(w.id).replace(/[^\w-]/g, ''); }
+      for (const w of d.wrong || []) if (w && w.p) { w.p.steps = (w.p.steps || []).map(safeHtml); w.p.choices = w.p.choices && w.p.choices.map(safeHtml); w.id = noTags(w.id).replace(/[^\w-]/g, ''); if (!(Number.isInteger(w.stage) && w.stage >= 0 && w.stage < REVIEW.length) || !/^\d{4}-\d{2}-\d{2}$/.test(w.due)) { delete w.stage; delete w.due; } }
       data[noTags(id).replace(/[^\w-]/g, '')] = d;
     }
     x.data = data;
@@ -185,7 +205,12 @@ MT.store = (() => {
       Object.assign(d.badges, { ...(src.badges || {}), ...d.badges });
       Object.assign(d.todayDone, src.todayDone || {});
       Object.assign(d.goalsMet, src.goalsMet || {});
-      for (const w of src.wrong || []) if (!d.wrong.some(v => v.id === w.id || (v.uid === w.uid && v.p.q === w.p.q))) d.wrong.push(w);
+      for (const w of src.wrong || []) {
+        const v = d.wrong.find(x => x.id === w.id || (x.uid === w.uid && x.p.q === w.p.q && x.p.pic === w.p.pic));
+        if (!v) d.wrong.push(w);
+        // 같은 오답이면 복습을 더 많이 한 쪽을 남긴다
+        else if (w.stage > (v.stage >= 0 ? v.stage : -1)) { v.stage = w.stage; v.due = w.due; }
+      }
       d.graduated = Math.max(d.graduated, src.graduated || 0);
       if (src.pet) {
         const sp = src.pet.list ? src.pet : { food: src.pet.food || 0, list: { bird: { xp: src.pet.xp || 0, level: src.pet.level || 1, wear: src.pet.wear || '' } } };
@@ -207,7 +232,9 @@ MT.store = (() => {
   }
 
   return {
-    dayKey, addDays, save, data, me, streak, week, record, recordDrill, recordExam, checkGoal, reviewWrong, setStars, exportAll, importAll, mergeAll, reports, addReport,
+    dayKey, addDays, save, data, me, streak, week, record, recordDrill, recordExam, checkGoal, reviewWrong, dueWrong, REVIEW, setStars, exportAll, importAll, mergeAll, reports, addReport,
+    broken: () => { try { return localStorage.getItem(BROKEN); } catch { return null; } },
+    solvedOf: pid => Object.values(dataOf(pid).stats || {}).reduce((a, x) => a + (x.solved || 0), 0),
     clearReports() { db.reports = []; save(); },
     profiles: () => db.profiles,
     current: () => db.current,

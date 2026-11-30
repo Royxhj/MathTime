@@ -310,3 +310,14 @@ pre.reports { white-space: pre-wrap; font-family: inherit; font-size: 14px; back
 .shop-item small { font-size: 14px; color: var(--sub); }
 .shop-item.on { border-color: var(--primary); }
 .shop-item.sale { border: 3px dashed var(--line); }
+
+/* 날짜 복습, 기록 보호 */
+.w-due { font-size: 13px; color: var(--sub); white-space: nowrap; }
+.w-due.now { font-weight: 800; color: var(--primary-d); }
+.keep-card { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; margin: 12px 0; border: 3px solid #4dabf7; }
+.keep-card .mc-icon { font-size: 36px; }
+.keep-card .mc-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.keep-card small { font-size: 14px; color: var(--sub); }
+.keep-card .row { justify-content: flex-start; margin: 4px 0 0; }
+.keep-card .btn { min-height: 44px; }
+#backup { scroll-margin-top: 80px; }
