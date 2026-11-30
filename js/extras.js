@@ -277,7 +277,7 @@
   // 먹이는 모든 캐릭터가 함께 쓰고, 레벨·경험치·꾸미기는 캐릭터마다 따로
   const petBox = () => { const d = S.data(); d.pet = d.pet || { food: 0, active: 'bird', list: {} }; d.pet.list = d.pet.list || {}; return d.pet; };
   const petOf = kind => { const box = petBox(), k = kind || box.active || 'bird'; return (box.list[k] = box.list[k] || { xp: 0, level: 1, wear: '' }); };
-  MT.petApi = { box: () => petBox(), pet: () => petOf(), giveTreasure, TREASURE };
+  MT.petApi = { box: () => petBox(), pet: () => petOf(), giveTreasure, TREASURE, KINDS, LAST, artOf: (kind, lv) => art(stage(kind, lv), lv) };
   MT.petChip = () => { const box = petBox(), pet = petOf(), st = stage(box.active, pet.level); return `<a class="pet-chip${scene(st.i)}" href="#/pet" aria-label="내 캐릭터"><span>${art(st, pet.level)}${pet.wear ? `<i>${pet.wear}</i>` : ''}</span><small>Lv.${pet.level}</small></a>`; };
   // 창(dialog) 띄우기: 닫기 버튼·창 바깥·Esc로 닫고, 닫으면 바로 없앤다. 닫는 함수를 돌려준다
   function popup(dlg, closeBtn) {
@@ -404,7 +404,7 @@
             <p class="f-err">${msg}</p>
             <div class="row wrap-row"><button class="btn primary" id="feed1" ${box.food ? '' : 'disabled'}>🍎 먹이 1개 주기</button><button class="btn" id="feedAll" ${box.food > 1 ? '' : 'disabled'}>🍎 모두 주기</button></div>
             ${pet.level < 20 ? `<p class="caption">Lv.20이 되면 ✨ 반짝이는 빛, Lv.30이 되면 🌈 무지갯빛이 생겨요.</p>` : ''}
-            <div class="row wrap-row pet-more"><a class="btn ghost" href="#/mission">🎯 미션하고 먹이 더 받기</a><button class="btn ghost" id="cpOpen">🎟️ 쿠폰 등록</button></div>
+            <div class="row wrap-row pet-more"><a class="btn ghost" href="#/mission">🎯 미션하고 먹이 더 받기</a><a class="btn ghost" href="#/room">🏠 방 꾸미기</a><button class="btn ghost" id="cpOpen">🎟️ 쿠폰 등록</button></div>
             <p class="caption">문제를 한 번에 맞히면 먹이 1개, 계산 연습 5개마다 1개, 평가 20점마다 1개를 받아요. 먹이는 모든 캐릭터가 함께 써요.</p>
           </section>
           <h2 class="sec-title">📖 진화 도감 <small class="cnt">${st.i + 1} / ${LV.length}</small></h2>
@@ -440,6 +440,7 @@
         const before = pet.level, old = stage(kind, before), oldStars = starsOf(before);
         for (let i = 0; i < n && box.food > 0; i++) { box.food--; pet.xp += 10; while (pet.xp >= need(pet.level)) { pet.xp -= need(pet.level); pet.level++; } }
         S.save();
+        U().checkBadges();
         MT.fx.right();
         if (pet.level > before) {
           MT.fx.celebrate();
@@ -448,7 +449,7 @@
           else draw(starsOf(pet.level) > oldStars ? `⭐ 전설의 별이 ${starsOf(pet.level)}개가 되었어요!` : `⬆️ Lv.${pet.level}${MT.p(pet.level, '이/가')} 되었어요!`, null, true);
         } else draw('냠냠! 😋');
       };
-      $('#cpOpen').onclick = () => openCoupon(kind, old => { MT.fx.celebrate(); draw('🎟️ 쿠폰으로 최고 등급이 되었어요!', old); });
+      $('#cpOpen').onclick = () => openCoupon(kind, old => { MT.fx.celebrate(); U().checkBadges(); draw('🎟️ 쿠폰으로 최고 등급이 되었어요!', old); });
       $('#pvOpen').onclick = () => openPreview(kind, nx ? nx.lv : pet.level);
       U().app.querySelectorAll('[data-lv]').forEach(b => (b.onclick = () => openPreview(kind, +b.dataset.lv)));
       $('#feed1').onclick = () => feed(1);
@@ -467,5 +468,5 @@
     draw();
   };
 
-  MT.extra = { flagProblem, flagSlide, reportsText, guard, setPin, hasPin };
+  MT.extra = { popup, flagProblem, flagSlide, reportsText, guard, setPin, hasPin };
 })();

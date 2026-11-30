@@ -26,7 +26,7 @@
   ]);
   mix('g2-addsub', [1, 2, 3, 4], 0.4, () => {
     const k = R(0, 2);
-    if (k === 0) { const a = R(20, 60), b = R(5, 19), c = R(5, 30), plus = Math.random() < 0.5, mid = plus ? a + b : a - b, ans = plus ? mid - c : mid + c;
+    if (k === 0) { const a = R(20, 60), b = R(5, 19), plus = Math.random() < 0.5, mid = plus ? a + b : a - b, c = plus ? R(5, Math.min(30, mid - 1)) : R(5, 30), ans = plus ? mid - c : mid + c;
       const q = plus ? `${a} + ${b} − ${c} = □` : `${a} − ${b} + ${c} = □`;
       return num(q, ans, '', '앞에서부터 두 수씩 차례로 계산해요.', [`${a} ${plus ? '+' : '−'} ${b} = ${mid}`, `${mid} ${plus ? '−' : '+'} ${c} = <b>${ans}</b>`]); }
     if (k === 1) { const b = R(11, 39), x = R(12, 59), c = x + b, front = Math.random() < 0.5;

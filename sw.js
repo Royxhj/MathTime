@@ -1,6 +1,6 @@
 // 오프라인 캐시. 캐시에 있으면 바로 보여 주고, 뒤에서 새 버전을 받아 다음 실행 때 반영한다.
 // 앱 파일을 추가·삭제하면 아래 목록을 고치고, 내용을 바꾸면 CACHE 숫자와 index.html의 ?v= 숫자를 함께 올린다.
-const CACHE = "mathtime-v21";
+const CACHE = "mathtime-v22";
 
 const APP_FILES = [
   "./",
@@ -49,6 +49,7 @@ const APP_FILES = [
   "js/petart.js",
   "js/extras.js",
   "js/contest.js",
+  "js/room.js",
   "js/events.js",
   "js/app.js",
   "icons/icon-192.png",

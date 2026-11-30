@@ -3,7 +3,7 @@ MT.store = (() => {
   const KEY = 'mathtime-v2';
   const OLD_KEY = 'mathtime-progress-v1';
   const WRONG_MAX = 60;
-  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, active: 'bird', list: {}, owned: [] }, seen: {}, ev: {} });
+  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, active: 'bird', list: {}, owned: [] }, seen: {}, ev: {}, skill: {}, room: { own: [], use: {} } });
 
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -136,6 +136,9 @@ MT.store = (() => {
     for (const [id, d] of Object.entries(x.data || {})) {
       if (!d || typeof d !== 'object') continue;
       d.ev = d.ev && d.ev.att ? { att: { last: String(d.ev.att.last || '').replace(/[^\d-]/g, '').slice(0, 10), run: Math.max(0, Math.min(7, +d.ev.att.run || 0)) } } : {};
+      d.skill = Object.fromEntries(Object.entries(d.skill && typeof d.skill === 'object' ? d.skill : {}).filter(([k, v]) => /^[\w-]+$/.test(k) && Number.isFinite(v)).map(([k, v]) => [k, Math.max(0, Math.min(7, v))]));
+      const rid = v => typeof v === 'string' && /^\w{1,20}$/.test(v), rm = d.room && typeof d.room === 'object' ? d.room : {};
+      d.room = { own: [...new Set((Array.isArray(rm.own) ? rm.own : []).filter(rid))].slice(0, 100), use: Object.fromEntries(Object.entries(rm.use && typeof rm.use === 'object' ? rm.use : {}).filter(([k, v]) => rid(k) && rid(v))) };
       d.contest = { lo: Math.max(0, Math.min(100, +(d.contest && d.contest.lo) || 0)), hi: Math.max(0, Math.min(100, +(d.contest && d.contest.hi) || 0)) };
       if (d.pet) { d.pet.wear = noTags(d.pet.wear); for (const v of Object.values(d.pet.list || {})) if (v) v.wear = noTags(v.wear); d.pet.owned = (Array.isArray(d.pet.owned) ? d.pet.owned : []).map(noTags).slice(0, 40); if (d.pet.active) d.pet.active = noTags(d.pet.active).replace(/[^\w]/g, ''); }
       for (const w of d.wrong || []) if (w && w.p) for (const k of ['q', 'pic', 'hint', 'answerText']) w.p[k] = safeHtml(w.p[k]);
@@ -174,6 +177,9 @@ MT.store = (() => {
       maxObj(d.drills, src.drills || {});
       for (const [id, s] of Object.entries(src.stats || {})) { const t = (d.stats[id] = d.stats[id] || { solved: 0, correct: 0 }); t.solved = Math.max(t.solved, s.solved); t.correct = Math.max(t.correct, s.correct); }
       for (const [k, s] of Object.entries(src.days || {})) { const t = (d.days[k] = d.days[k] || { solved: 0, correct: 0 }); t.solved = Math.max(t.solved, s.solved); t.correct = Math.max(t.correct, s.correct); }
+      for (const [k, v] of Object.entries(src.skill || {})) if (d.skill[k] == null) d.skill[k] = v;
+      d.room.own = [...new Set([...d.room.own, ...src.room.own])];
+      d.room.use = { ...src.room.use, ...d.room.use };
       d.contest = d.contest || {}; for (const k of ['lo', 'hi']) if (src.contest && +src.contest[k] > (d.contest[k] || 0)) d.contest[k] = +src.contest[k];
       for (const [id, e] of Object.entries(src.exams || {})) { const t = (d.exams[id] = d.exams[id] || { best: 0, last: 0, n: 0 }); t.best = Math.max(t.best, e.best); t.n = Math.max(t.n, e.n); }
       Object.assign(d.badges, { ...(src.badges || {}), ...d.badges });

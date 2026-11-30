@@ -16,8 +16,27 @@
 
   // ---------- 문제 만들기: 난이도 고르기 + 같은 문제 반복 막기 ----------
   // spec: 0~4(단원 기본 단계), 'H'(심화 문제 은행), 'T'(최상위 문제 은행), 'C'(도전 문제), 또는 그 배열(무작위로 하나)
-  function genFor(id, spec) {
-    const def = MT.units[id], s = Array.isArray(spec) ? MT.pick(spec) : spec;
+  const LADDER = [0, 1, 2, 3, 4, 'C', 'H', 'T'];
+  const LADDER_NAME = ['기본 1', '기본 2', '실력 1', '실력 2', '실력 3', '도전', '심화', '최상위'];
+  const clampLv = x => Math.max(0, Math.min(LADDER.length - 1, x));
+  // 단원 실력(0~7). 아직 기록이 없으면 받은 별을 보고 정한다
+  function skillOf(id) {
+    const d = S.data(), v = (d.skill || {})[id];
+    if (Number.isFinite(v)) return clampLv(v);
+    const st = d.stars, got = k => st[id + k] >= 3;
+    return got('@t') ? 7 : got('@d') ? 6.5 : got('@h') ? 5.5 : got('') ? 4.5 : 3;
+  }
+  // 문제를 풀 때마다 실력을 조금씩 고친다. 지금 실력보다 훨씬 쉬운 문제를 맞히거나 훨씬 어려운 문제를 틀린 것은 세지 않는다
+  function tuneSkill(p, firstTry) {
+    if (!p || p.fromWrong || !(p.lv >= 0) || !MT.units[p.uid] || !S.me()) return;
+    const d = S.data(), now = skillOf(p.uid), diff = p.lv - now;
+    if (firstTry ? diff <= -1 : diff >= 1) return;
+    d.skill = d.skill || {};
+    d.skill[p.uid] = Math.round(clampLv(now + (firstTry ? 0.5 : -0.5)) * 10) / 10;
+    S.save();
+  }
+  function genFor(id, s) {
+    const def = MT.units[id];
     if (s === 'C') return MT.challenge[id] ? MT.challenge[id]() : def.problem(4);
     if (s === 'T' && MT.top && MT.top[id] && MT.top[id].length) return MT.pick(MT.top[id])();
     if (s === 'H' || s === 'T') {
@@ -35,7 +54,8 @@
     const d = S.data(), seen = (d.seen = d.seen || {})[id] || [];
     let pick = null;
     for (let t = 0; t < 40; t++) {
-      const p = genFor(id, spec);
+      const s = Array.isArray(spec) ? MT.pick(spec) : spec, p = genFor(id, s);
+      p.lv = LADDER.indexOf(s);
       if (!pick) pick = p;
       if (seen.includes(qKey(p)) && t < 30) continue;
       if (round && round.has(qSkel(p)) && t < 20) continue;
@@ -58,7 +78,7 @@
     </header>`;
   const allUnits = () => MT.curriculum.flatMap(g => g.semesters.flatMap(s => s.units.map(u => ({ ...u, grade: g.grade, sem: s.name }))));
   const info = id => { for (const g of MT.curriculum) for (const s of g.semesters) for (const u of s.units) if (u.id === id) return { g, s, u }; return null; };
-  const unitName = id => { const i = info(id); return i ? `${i.g.grade}학년 ${i.u.title}` : ''; };
+  const unitName = id => { if (id === 'contest') return '🧠 경시·추론'; const i = info(id); return i ? `${i.g.grade}학년 ${i.u.title}` : ''; };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- 설정 적용 ----------
@@ -193,6 +213,7 @@
           <a href="#/badges">🏅<span>배지 ${badgeN}/${MT.badges.LIST.length}</span></a>
           <a href="#/report">📊<span>학습 리포트</span></a>
           <a href="#/pet">🐣<span>내 캐릭터</span></a>
+          <a href="#/room">🏠<span>캐릭터 방</span></a>
           <a href="#/mission">🎯<span>미션·이벤트</span></a>
           <a href="#/contest">🧠<span>경시·추론</span></a>
           <a href="#/battle">⚔️<span>둘이서 대결</span></a>
@@ -241,6 +262,7 @@
           ${stat ? `<p class="u-stat">지금까지 ${stat.solved}문제 · 정답률 ${Math.round((stat.correct / stat.solved) * 100)}%</p>` : ''}
         </section>
         <a class="menu-btn learn wide" href="#/unit/${id}/learn/0"><span>📖</span>개념 배우기<small>그림으로 차근차근 (${def.learn.length}장)</small></a>
+        <a class="menu-btn auto wide" href="#/unit/${id}/practice/auto"><span>🎯</span>맞춤 연습<small>내 실력에 맞춰 난이도가 바뀌어요 · 지금 실력: ${LADDER_NAME[Math.round(skillOf(id))]}</small></a>
         <h2 class="sec-title">✏️ 문제 풀기</h2>
         <div class="tiers">
           ${Object.entries(TIERS).map(([k, t]) => `
@@ -376,8 +398,23 @@
   }
 
   // cfg: { title, back, total, next(i) → 문제, tag(p) → 작은 글, onDone(p, firstTry), finish(results) → 결과 화면 html }
+  // 단계별 힌트: 무엇을 구할까 → 어떤 방법을 쓸까 → 첫 단계. 첫 단계에 답이 보이면 빼고 보여 준다
+  function hintSteps(p) {
+    const out = [], text = h => String(h).replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ');
+    const parts = String(p.q).replace(/<svg[\s\S]*?<\/svg>|<table[\s\S]*?<\/table>/g, '').split(/<br\s*\/?>|(?<=[.?!])\s+/).map(x => x.trim()).filter(x => text(x).trim());
+    const ask = parts.filter(x => /\?/.test(text(x))).pop();
+    if (ask && parts.length > 1) out.push({ t: '🔍 무엇을 구할까요?', h: `${ask}<br><small>문제에서 알려 준 수와 조건을 메모장에 적어 보세요.</small>` });
+    if (p.hint) out.push({ t: '🧭 어떤 방법을 쓸까요?', h: p.hint });
+    const first = (p.steps || [])[0];
+    if (first && p.steps.length > 1) {
+      const nums = s => (text(s).replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) || []).map(Number), have = nums(first);
+      const shown = p.type === 'choice' ? text(first).includes(text(p.choices[p.answer]).trim()) : [].concat(p.answer).every(v => have.includes(Number(v)));
+      if (!shown && !/<b>/.test(first)) out.push({ t: '✏️ 첫 단계', h: first });
+    }
+    return out;
+  }
   function runQuiz(cfg) {
-    const st = { i: 0, tries: 0, results: [], p: null, done: false };
+    const st = { i: 0, tries: 0, results: [], p: null, done: false, hint: 0 };
     const fb = html => {
       const el = $('#fb');
       el.innerHTML = html;
@@ -393,9 +430,19 @@
       st.done = true;
       lock();
       if (st.p.uid) S.record(st.p.uid, firstTry, st.p);
+      tuneSkill(st.p, firstTry);
       if (cfg.onDone) cfg.onDone(st.p, firstTry);
       checkBadges();
     };
+
+    function drawHints(cls, title) {
+      const hs = hintSteps(st.p);
+      if (!hs.length) return fbTop(`<div class="fb ${cls}"><div class="fb-title">${title}</div><div class="hint">문제를 천천히 다시 읽어 보세요.</div></div>`);
+      const n = Math.min(st.hint, hs.length);
+      fbTop(`<div class="fb ${cls}"><div class="fb-title">${title}</div><ol class="hints">${hs.slice(0, n).map(x => `<li><b>${x.t}</b><div class="hint">${x.h}</div></li>`).join('')}</ol>
+        ${n < hs.length ? `<button class="btn ghost" id="moreHint">💡 ${n ? '다음 힌트' : '힌트 보기'} (${n}/${hs.length})</button>` : '<small class="hint-end">힌트를 모두 봤어요. 이제 풀어 볼까요?</small>'}</div>`);
+      if ($('#moreHint')) $('#moreHint').onclick = () => { if (!st.done) { st.hint = n + 1; drawHints(cls, title); } };
+    }
 
     function result(ok, btn) {
       if (st.done) return;
@@ -411,7 +458,10 @@
         st.tries = 1;
         if (btn) { btn.classList.add('wrong'); btn.disabled = true; }
         $app.querySelectorAll('.answer-card input').forEach(x => (x.value = ''));
-        fbTop(`<div class="fb retry"><div class="fb-title">🤔 다시 한번 생각해 볼까요?</div><div class="hint">${p.hint}</div></div>`);
+        // 틀리면 '어떤 방법을 쓸까'까지 보여 준다
+        const hs = hintSteps(p);
+        st.hint = Math.max(st.hint, hs.findIndex(x => x.t.startsWith('🧭')) + 1);
+        drawHints('retry', '🤔 다시 한번 생각해 볼까요?');
         const first = $app.querySelector('.answer-card input');
         if (useKeypad() && padReset) padReset();
         else if (first) first.focus({ preventScroll: true });
@@ -430,6 +480,7 @@
       MT.scratch.close();
       st.p = cfg.next(st.i);
       st.tries = 0;
+      st.hint = 0;
       st.done = false;
       draw();
     }
@@ -462,7 +513,7 @@
       $('#speak').onclick = () => speakEl($('#qcard'));
       $('#memo').onclick = () => MT.scratch.toggle();
       $('#flag').onclick = () => MT.extra.flagProblem(p);
-      const showHint = () => { if (!st.done) fbTop(`<div class="fb hintbox"><div class="fb-title">💡 힌트</div><div class="hint">${p.hint}</div></div>`); };
+      const showHint = () => { if (st.done) return; st.hint = Math.max(1, st.hint + 1); drawHints('hintbox', '💡 힌트'); };
       if ($('#hintBtn')) $('#hintBtn').onclick = showHint;
       if (p.type === 'choice') {
         $app.querySelectorAll('.choice').forEach(b => (b.onclick = () => result(+b.dataset.k === p.answer, b)));
@@ -526,6 +577,30 @@
     });
   }
 
+  // ---------- 맞춤 연습: 맞히면 어려워지고 틀리면 쉬워진다 ----------
+  const AUTO_N = 10;
+  function viewAuto(id) {
+    const inf = info(id);
+    if (!MT.units[id] || !inf) return viewHome();
+    const round = new Set(), from = Math.round(skillOf(id));
+    runQuiz({
+      title: `🎯 ${inf.u.title} · 맞춤`, back: `#/unit/${id}`, total: AUTO_N,
+      next: () => freshProblem(id, LADDER[Math.round(skillOf(id))], round),
+      tag: p => `난이도 ${LADDER_NAME[p.lv]}`,
+      finish: rs => {
+        const to = Math.round(skillOf(id)), ok = rs.filter(r => r === 1).length;
+        MT.ev.bump('auto');
+        if (to > from) setTimeout(MT.fx.celebrate, 200);
+        return `<section class="card result"><div class="big-emoji">${to > from ? '📈' : '🎯'}</div><h2>${to > from ? '실력이 올랐어요!' : to < from ? '쉬운 문제로 다시 다져 봐요!' : '실력을 잘 지켰어요!'}</h2>
+          <p>${AUTO_N}문제 중 <b>${ok}</b>문제를 한 번에 맞혔어요.</p>
+          <div class="ladder" role="img" aria-label="지금 실력 ${LADDER_NAME[to]}">${LADDER_NAME.map((n, k) => `<span class="${k === to ? 'now' : k < to ? 'on' : ''}">${n}</span>`).join('')}</div>
+          <p>${from === to ? '' : `${LADDER_NAME[from]} → `}<b>${LADDER_NAME[to]}</b></p>
+          <div class="row wrap-row"><button class="btn primary" id="again">🎯 계속하기</button><a class="btn" href="#/unit/${id}/learn/0">📖 개념 다시 보기</a><a class="btn ghost" href="#/unit/${id}">단원으로</a></div></section>`;
+      },
+      again: () => viewAuto(id),
+    });
+  }
+
   // ---------- 경시·추론 ----------
   function viewContest(band) {
     const d = S.data(), best = (d.contest = d.contest || {}), B = MT.contest.BANDS, me = S.me();
@@ -541,12 +616,13 @@
         </main>`;
       return;
     }
-    const list = MT.contest.round(band);
+    const list = MT.contest.round(band).map(p => ({ ...p, uid: 'contest' }));
     runQuiz({
       title: `🧠 경시·추론 · ${B[band].name}`, back: '#/contest', total: list.length,
       next: i => list[i],
       tag: p => p.cat,
-      onDone: (p, firstTry) => { if (firstTry) { S.data().pet.food += 2; S.save(); } },
+      // 기본 먹이 1개에 1개를 더해 2개
+      onDone: (p, firstTry) => { if (firstTry) { S.data().pet.food += 1; S.save(); } },
       finish: rs => {
         const score = Math.round(scoreOf(rs) * 10), s = starOf(scoreOf(rs), list.length), isBest = score > (best[band] || 0);
         if (isBest) best[band] = score;
@@ -555,7 +631,7 @@
         if (score >= 90) setTimeout(MT.fx.celebrate, 200);
         return `<section class="card result"><div class="big-emoji">🧠</div><h2>${score}점! ${stars(s)}</h2>
           <p>${list.length}문제 중 <b>${rs.filter(r => r > 0).length}</b>문제를 맞혔어요.${isBest ? ' 🎉 <b>최고 기록!</b>' : ` (최고 ${best[band]}점)`}</p>
-          <p class="caption">경시 문제는 어른도 어려워해요. 틀린 문제는 풀이를 천천히 다시 읽어 보세요.</p>
+          <p class="caption">경시 문제는 어른도 어려워해요. 틀린 문제는 오답노트에 저장했으니 나중에 다시 풀어 보세요.</p>
           <div class="row wrap-row"><button class="btn primary" id="again">🔁 새 문제로 다시</button><a class="btn ghost" href="#/contest">목록으로</a></div></section>`;
       },
       again: () => viewContest(band),
@@ -567,14 +643,17 @@
     const me = S.me();
     if (!me) return viewHome();
     const d = S.data();
-    const review = d.wrong.slice(0, 3).map(w => ({ ...JSON.parse(JSON.stringify(w.p)), uid: w.uid, fromWrong: true, wrongId: w.id }));
+    // 경시 문제는 오래 걸려서 오늘의 학습 복습에는 넣지 않는다
+    const review = d.wrong.filter(w => w.uid !== 'contest').slice(0, 3).map(w => ({ ...JSON.parse(JSON.stringify(w.p)), uid: w.uid, fromWrong: true, wrongId: w.id }));
     const mine = allUnits().filter(u => u.grade === me.grade).concat(me.grade ? [] : allUnits());
     const studied = mine.filter(u => d.stats[u.id] || d.stars[u.id]);
     const pool = studied.length >= 2 ? studied : mine;
     const list = review.slice(), todayRound = new Set();
     while (list.length < TODAY_N) {
       const u = MT.pick(pool);
-      list.push(freshProblem(u.id, [1, 2, 3, 3, 4, 'H'], todayRound));
+      // 단원 실력에 맞춰 조금 쉬운 것부터 조금 어려운 것까지
+      const L = Math.min(6, Math.round(skillOf(u.id)));
+      list.push(freshProblem(u.id, [L - 1, L, L, L + 1].map(x => LADDER[Math.min(6, clampLv(x))]), todayRound));
     }
     runQuiz({
       title: '☀️ 오늘의 학습', back: '#/', total: list.length,
@@ -594,20 +673,22 @@
   }
 
   // ---------- 오답노트 ----------
-  function viewWrong() {
-    const d = S.data();
-    const list = d.wrong;
+  function viewWrong(kind = 'all') {
+    const d = S.data(), KIND = { all: ['전체', () => true], unit: ['단원', w => w.uid !== 'contest'], contest: ['🧠 경시', w => w.uid === 'contest'] };
+    const list = d.wrong.filter(KIND[kind][1]);
     $app.innerHTML = header('📝 오답노트', '#/') + `
       <main class="wrap">
         <section class="card wrong-head">
           <p>틀린 문제를 모아 두었어요. <b>연속 2번</b> 맞히면 졸업해서 노트에서 빠져요. 🎓</p>
           <p class="u-stat">지금까지 졸업한 문제: <b>${d.graduated}</b>개</p>
-          ${list.length ? `<div class="row"><button class="btn primary" id="review">✏️ 다시 풀기 (${Math.min(10, list.length)}문제)</button></div>` : '<p class="empty">틀린 문제가 하나도 없어요! 👍</p>'}
+          ${list.length ? `<div class="row"><button class="btn primary" id="review">✏️ 다시 풀기 (${Math.min(10, list.length)}문제)</button></div>` : `<p class="empty">${kind === 'all' || !d.wrong.length ? '틀린 문제가 하나도 없어요! 👍' : '여기에는 틀린 문제가 없어요! 👍'}</p>`}
         </section>
-        ${list.map(w => `<div class="wrong-item"><div><b>${unitName(w.uid)}</b><div class="w-q">${w.p.q.replace(/<br>/g, ' ').replace(/<(?!span|\/span)[^>]+>/g, '')}</div></div>
+        <div class="seg wrong-seg">${Object.entries(KIND).map(([k, [n, f]]) => `<button class="seg-btn${k === kind ? ' on' : ''}" data-wk="${k}" aria-pressed="${k === kind}">${n} ${d.wrong.filter(f).length}</button>`).join('')}</div>
+        ${list.map(w => `<div class="wrong-item"><div><b>${unitName(w.uid)}</b><div class="w-q">${w.p.q.replace(/<svg[\s\S]*?<\/svg>|<table[\s\S]*?<\/table>/g, ' ').replace(/<br>/g, ' ').replace(/<(?!span|\/span)[^>]+>/g, '')}</div></div>
           <div class="w-right"><span class="w-streak" title="연속으로 맞힌 횟수">${'●'.repeat(w.streak)}${'○'.repeat(2 - w.streak)}</span><button class="w-del" data-id="${w.id}" aria-label="지우기">✕</button></div></div>`).reverse().join('')}
       </main>`;
-    $app.querySelectorAll('.w-del').forEach(b => (b.onclick = () => { if (!confirm('이 문제를 오답노트에서 지울까요?')) return; d.wrong = d.wrong.filter(x => x.id !== b.dataset.id); S.save(); viewWrong(); }));
+    $app.querySelectorAll('.w-del').forEach(b => (b.onclick = () => { if (!confirm('이 문제를 오답노트에서 지울까요?')) return; d.wrong = d.wrong.filter(x => x.id !== b.dataset.id); S.save(); viewWrong(kind); }));
+    $app.querySelectorAll('[data-wk]').forEach(b => (b.onclick = () => viewWrong(b.dataset.wk)));
     const rv = $('#review');
     if (rv) rv.onclick = () => {
       const items = list.slice(0, 10).map(w => ({ ...JSON.parse(JSON.stringify(w.p)), uid: w.uid, fromWrong: true, wrongId: w.id }));
@@ -712,7 +793,7 @@
     const labels = days.map(k => { const [y, m, dd] = k.split('-').map(Number); return W[new Date(y, m - 1, dd).getDay()]; });
     const vals = days.map(k => (d.days[k] ? d.days[k].solved : 0));
     const studiedDays = vals.filter(Boolean).length;
-    const weak = Object.entries(d.stats).filter(([, s]) => s.solved >= 3).map(([id, s]) => ({ id, s, r: s.correct / s.solved })).sort((a, b) => a.r - b.r).slice(0, 5);
+    const weak = Object.entries(d.stats).filter(([id, s]) => info(id) && s.solved >= 3).map(([id, s]) => ({ id, s, r: s.correct / s.solved })).sort((a, b) => a.r - b.r).slice(0, 5);
     const gradeRows = MT.curriculum.map(g => { const us = g.semesters.flatMap(s => s.units); const got = us.reduce((a, u) => a + (d.stars[u.id] || 0), 0); const touched = us.filter(u => d.stats[u.id]).length; return [`${g.grade}학년`, `${touched} / ${us.length}`, `⭐ ${got} / ${us.length * 3}`]; });
     $app.innerHTML = header('📊 학습 리포트', '#/') + `
       <main class="wrap">
@@ -940,7 +1021,7 @@
       window.scrollTo(0, 0);
     };
     const finish = () => {
-      list.forEach((p, k) => S.record(p.uid, ans[k], p));
+      list.forEach((p, k) => { S.record(p.uid, ans[k], p); tuneSkill(p, ans[k]); });
       const right = ans.filter(Boolean).length, score = Math.round((right / list.length) * 100);
       S.recordExam(cfg.key, score);
       if (score >= 90) setTimeout(MT.fx.celebrate, 200);
@@ -1073,6 +1154,7 @@
       case 'contest': return viewContest(h[1]);
       case 'unit':
         if (h[2] === 'learn') return viewLearn(h[1], +(h[3] || 0));
+        if (h[2] === 'practice' && h[3] === 'auto') return viewAuto(h[1]);
         if (h[2] === 'practice') return viewPractice(h[1], h[3] || 'normal');
         if (h[2] === 'exam') return viewUnitExam(h[1]);
         return viewUnit(h[1]);

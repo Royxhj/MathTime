@@ -21,6 +21,7 @@
     { id: 'review', key: 'review', goals: [2, 3], food: 5, text: n => `📝 오답노트 문제 ${n}개 다시 맞히기`, need: d => d.wrong.length >= 2 },
     { id: 'learn', key: 'learn', goals: [1], food: 4, text: () => '📖 개념 배우기를 끝까지 보기' },
     { id: 'today', key: 'today', goals: [1], food: 5, text: () => '☀️ 오늘의 학습 끝내기' },
+    { id: 'auto', key: 'auto', goals: [1], food: 6, text: () => '🎯 맞춤 연습 한 판 끝내기' },
     { id: 'contest', key: 'contest', goals: [1], food: 8, text: () => '🧠 경시·추론 문제 한 판 끝내기' },
     { id: 'lucky', key: 'lucky', goals: [3, 5], food: 6, text: n => `🍀 오늘의 행운 단원에서 ${n}문제 맞히기` },
   ];
@@ -65,7 +66,7 @@
     rec(uid, firstTry, p);
     if (!S.me()) return;
     const ev = today(), d = S.data();
-    if (!ev.units.includes(uid)) { ev.units.push(uid); bump('units', ev.units.length, true); }
+    if (uid !== 'contest' && !ev.units.includes(uid)) { ev.units.push(uid); bump('units', ev.units.length, true); }
     if (!firstTry) { ev.combo = 0; S.save(); return; }
     let bonus = 0, msg = [];
     ev.combo = (ev.combo || 0) + 1;

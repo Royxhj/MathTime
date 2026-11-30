@@ -4,6 +4,9 @@ MT.badges = (() => {
   const total = d => Object.values(d.stats).reduce((a, s) => a + s.solved, 0);
   const star3 = d => Object.entries(d.stars).filter(([k, v]) => !k.includes('@') && v >= 3).length;
   const hard3 = d => Object.entries(d.stars).filter(([k, v]) => k.endsWith('@h') && v >= 3).length;
+  const tier3 = (d, key) => Object.entries(d.stars).filter(([k, v]) => k.endsWith(key) && v >= 3).length;
+  const contest = d => Math.max(0, ...['lo', 'hi'].map(k => +(d.contest || {})[k] || 0));
+  const petLv = d => Object.values((d.pet || {}).list || {}).map(p => +p.level || 0);
   const myUnits = () => {
     const g = MT.curriculum.find(x => x.grade === (S().me() || {}).grade);
     return g ? g.semesters.flatMap(s => s.units).map(u => u.id) : [];
@@ -23,6 +26,21 @@ MT.badges = (() => {
     { id: 'today7', icon: '☀️', name: '오늘의 학습 7번', desc: '오늘의 학습을 7번 끝냈어요', ok: d => Object.keys(d.todayDone).length >= 7 },
     { id: 'hard1', icon: '🏆', name: '도전 성공', desc: '도전 단계에서 별 3개를 받았어요', ok: d => hard3(d) >= 1 },
     { id: 'hard5', icon: '🥇', name: '도전왕', desc: '도전 단계 별 3개 단원이 5개예요', ok: d => hard3(d) >= 5 },
+    { id: 'deep1', icon: '🌋', name: '심화 성공', desc: '심화 단계에서 별 3개를 받았어요', ok: d => tier3(d, '@d') >= 1 },
+    { id: 'deep5', icon: '🐲', name: '심화왕', desc: '심화 단계 별 3개 단원이 5개예요', ok: d => tier3(d, '@d') >= 5 },
+    { id: 'top1', icon: '💎', name: '최상위 성공', desc: '최상위 단계에서 별 3개를 받았어요', ok: d => tier3(d, '@t') >= 1 },
+    { id: 'top5', icon: '🏔️', name: '최상위왕', desc: '최상위 단계 별 3개 단원이 5개예요', ok: d => tier3(d, '@t') >= 5 },
+    { id: 'con1', icon: '🧠', name: '경시 도전자', desc: '경시·추론에서 50점 이상 받았어요', ok: d => contest(d) >= 50 },
+    { id: 'con2', icon: '🧩', name: '추론 박사', desc: '경시·추론에서 80점 이상 받았어요', ok: d => contest(d) >= 80 },
+    { id: 'con3', icon: '🏛️', name: '경시 챔피언', desc: '경시·추론에서 100점을 받았어요', ok: d => contest(d) >= 100 },
+    { id: 'auto6', icon: '📈', name: '실력 쑥쑥', desc: '한 단원의 실력이 심화까지 올랐어요', ok: d => Object.values(d.skill || {}).some(v => Math.round(v) >= 6) },
+    { id: 'auto7', icon: '🦅', name: '실력 최고', desc: '세 단원의 실력이 최상위까지 올랐어요', ok: d => Object.values(d.skill || {}).filter(v => Math.round(v) >= 7).length >= 3 },
+    { id: 'pet17', icon: '🌿', name: '첫 직업', desc: '캐릭터가 Lv.17이 되어 직업을 얻었어요', ok: d => petLv(d).some(l => l >= 17) },
+    { id: 'pet50', icon: '🤴', name: '전설의 임금', desc: '캐릭터가 Lv.50 최고 등급이 되었어요', ok: d => petLv(d).some(l => l >= 50) },
+    { id: 'pet3', icon: '👨‍👩‍👧', name: '캐릭터 가족', desc: '캐릭터 3가지를 Lv.10까지 키웠어요', ok: d => petLv(d).filter(l => l >= 10).length >= 3 },
+    { id: 'tre10', icon: '🎁', name: '보물 사냥꾼', desc: '보물 아이템을 10가지 모았어요', ok: d => ((d.pet || {}).owned || []).length >= 10 },
+    { id: 'room5', icon: '🏠', name: '방 꾸미기', desc: '캐릭터 방 물건을 5가지 샀어요', ok: d => MT.room.owned(d) >= 5 },
+    { id: 'room20', icon: '🏰', name: '인테리어 박사', desc: '캐릭터 방 물건을 20가지 샀어요', ok: d => MT.room.owned(d) >= 20 },
     { id: 'drill20', icon: '⚡', name: '번개 계산', desc: '계산 연습에서 1분에 20개 이상 맞혔어요', ok: d => Object.values(d.drills).some(v => v >= 20) },
     { id: 'grade', icon: '📚', name: '학년 정복', desc: '내 학년 모든 단원에서 별을 받았어요', ok: d => { const u = myUnits(); return u.length > 0 && u.every(id => d.stars[id] >= 1); } },
     { id: 'goal1', icon: '🎯', name: '목표 달성', desc: '이번 주 목표를 처음 이루었어요', ok: d => Object.keys(d.goalsMet || {}).length >= 1 },
