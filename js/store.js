@@ -102,6 +102,8 @@ MT.store = (() => {
     const due = addDays(dayKey(), REVIEW[0]), same = d.wrong.find(w => w.uid === uid && w.p.q === p.q && w.p.pic === p.pic);
     if (same) { same.stage = 0; same.due = due; return; }
     const snap = JSON.parse(JSON.stringify(p));
+    // 풀이 그림은 복습할 때 새로 그리므로 저장하지 않는다 (저장 공간 아끼기)
+    if (Array.isArray(snap.steps)) snap.steps = snap.steps.filter(x => !String(x).startsWith('그림으로 확인해요.'));
     d.wrong.push({ id: 'w' + Date.now() + Math.floor(Math.random() * 1000), uid, p: snap, stage: 0, due, added: dayKey() });
     if (d.wrong.length > WRONG_MAX) d.wrong.splice(0, d.wrong.length - WRONG_MAX);
   }

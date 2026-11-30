@@ -321,3 +321,8 @@ pre.reports { white-space: pre-wrap; font-family: inherit; font-size: 14px; back
 .keep-card .row { justify-content: flex-start; margin: 4px 0 0; }
 .keep-card .btn { min-height: 44px; }
 #backup { scroll-margin-top: 80px; }
+
+/* 긴 안내 글이 휴대폰에서 잘리지 않게 */
+.toast { width: max-content; max-width: calc(100vw - 24px); white-space: normal; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.row + .caption { margin-top: 8px; }
+.steps .pic { margin: 8px auto 0; }
