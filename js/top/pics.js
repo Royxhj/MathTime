@@ -65,6 +65,7 @@
     'g2-shape': [
       [/성냥개비로 삼각형/, () => fig(-10, -10, 330, 92, [1, 2, 3].map((n, k) => { const x0 = [0, 78, 190][k]; return many(n, i => P(i % 2 ? [[x0 + i * 28 - 0, 0], [x0 + i * 28 + 56, 0], [x0 + i * 28 + 28, 50]] : [[x0 + i * 28, 50], [x0 + i * 28 + 56, 50], [x0 + i * 28 + 28, 0]], SUN, { stroke: '#e8590c', sw: 4 })) + cap(x0 + 28 + (n - 1) * 14, 68, `${n}개`); }).join('') + T(312, 26, '…'))],
       [/정사각형 \d+개를 한 줄로 이어 붙여 긴/, ([n]) => fig(-6, -6, n * 42 + 12, 54, grid(n, 1, 42, SKY))],
+      [/가로로 \d+칸, 세로로 2칸 빈틈없이/, ([n]) => fig(-6, -6, n * 42 + 12, 96, grid(n, 2, 42, SKY))],
       [/작은 삼각형을 빈틈없이/, () => fig(-70, -8, 140, 116, many(3, j => { const y = j * 32; return many(j + 1, i => P([[(i - j / 2) * 37, y], [(i - j / 2) * 37 - 18.5, y + 32], [(i - j / 2) * 37 + 18.5, y + 32]], SUN)); }) + T(0, 104, '…'))],
     ],
     'g2-cm': [
@@ -83,7 +84,7 @@
       [/크기가 같은 정사각형 \d+개로/, ([, c, k]) => { const s = 40, rows = c / k; return fig(-6, -6, k * s + 12, rows * s + 12, grid(k, rows, s, LEAF)); }],
       [/가장 큰 정사각형을 계속/, ([W, H], sol) => { const k = Math.min(240 / W, 190 / H), cs = [SKY, SUN, LEAF, ROSE, LILAC, '#ffe8cc']; let o = Re(0, 0, W * k, H * k, sol ? 'none' : SKY), x = 0, y = 0, w = W, h = H, c = 0; if (sol) while (w > 0 && h > 0) { const s = Math.min(w, h); for (let wide = w >= h; s > 0 && (wide ? w >= s : h >= s);) { o += Re(x * k, y * k, s * k, s * k, cs[c % 6], { sw: 2 }) + (s * k > 22 ? T((x + s / 2) * k, (y + s / 2) * k, String(s), INK, 13) : ''); if (wide) { x += s; w -= s; } else { y += s; h -= s; } if (!w || !h) break; } c++; }
         return fig(-50, -8, 310, H * k + 46, o + T(W * k / 2, H * k + 20, `${W}cm`, BLUE) + T(-26, (H * k) / 2, `${H}cm`, BLUE)); }, true],
-      [/어느 세 점도/, (n, _, t) => { const k = +t.match(/점 (\d+)개/)[1]; return fig(-90, -80, 180, 160, reg(k, 66).map(([x, y]) => dot(x * 1.15, y)).join('')); }],
+      [/어느 세 점도/, (n, _, t) => { const m = t.match(/점 (\d+)개/), k = m && +m[1]; return !m ? '' : fig(-90, -80, 180, 160, reg(k, 66).map(([x, y]) => dot(x * 1.15, y)).join('')); }],
       [/윗변 가운데 부분/, ([W, H, w, d], sol) => { const k = Math.min(210 / W, 190 / H), a = ((W - w) / 2) * k, b = a + w * k, hh = H * k, dd = d * k; return fig(-56, -34, 300, hh + 72, P([[0, 0], [a, 0], [a, dd], [b, dd], [b, 0], [W * k, 0], [W * k, hh], [0, hh]], SKY) + (sol ? L(a, 0, a, dd, { color: RED, sw: 6 }) + L(b, 0, b, dd, { color: RED, sw: 6 }) + L(a, dd, b, dd, { color: '#2f9e44', sw: 5 }) + dash(a, 0, b, 0, '#2f9e44') + T(W * k / 2, -16, '초록 선의 길이는 같고, 빨간 선만 늘어나요', RED, 13) : dash(a, 0, b, 0) + T((a + b) / 2, -14, `${w}cm`, RED) + T(b + 24, Math.max(dd / 2, 8), `${d}cm`, RED, 14)) + T((W * k) / 2, hh + 20, `${W}cm`, BLUE) + T(-28, hh / 2, `${H}cm`, BLUE)); }, true],
     ],
     'g3-div': [
@@ -112,7 +113,7 @@
     ],
     'g4-tri': [
       [/정삼각형과 이등변삼각형이 한 변을/, ([p3, per]) => { const b = p3 / 3, e = b * Math.max(0.7, Math.min(1.5, (per - b) / 2 / b)), k = 110 / Math.max(b, e), w = b * k, h1 = (w * Math.sqrt(3)) / 2, h2 = Math.sqrt((e * k) ** 2 - (w / 2) ** 2); return fig(-60, -h2 - 10, w + 120, h1 + h2 + 20, P([[0, 0], [w, 0], [w / 2, h1]], SUN) + P([[0, 0], [w, 0], [w / 2, -h2]], SKY) + T(w / 2, h1 * 0.38, '정삼각형', INK, 13) + mid([0, 0], [w / 2, -h2], '?', -16, RED)); }],
-      [/크고 작은 정삼각형은 모두/, ([, n]) => { const s = Math.min(40, 200 / n), h = (s * Math.sqrt(3)) / 2; return fig((-n * s) / 2 - 8, -8, n * s + 16, n * h + 16, many(n, j => many(j + 1, i => P([[(i - j / 2) * s, j * h], [(i - j / 2 - 0.5) * s, (j + 1) * h], [(i - j / 2 + 0.5) * s, (j + 1) * h]], SUN, { sw: 2.5 })))); }],
+      [/크고 작은 정삼각형(은 모두| 중)/, ([, n]) => { const s = Math.min(40, 200 / n), h = (s * Math.sqrt(3)) / 2; return fig((-n * s) / 2 - 8, -8, n * s + 16, n * h + 16, many(n, j => many(j + 1, i => P([[(i - j / 2) * s, j * h], [(i - j / 2 - 0.5) * s, (j + 1) * h], [(i - j / 2 + 0.5) * s, (j + 1) * h]], SUN, { sw: 2.5 })))); }],
       [/변 ㄴㄷ을 ㄷ 쪽으로/, ([a], sol) => { const b = (180 - a) / 2, l = 96, hw = l * Math.sin(rad(a / 2)), h = l * Math.cos(rad(a / 2)), A = [0, -h], B = [-hw, 0], G = [hw, 0], R = [hw + l, 0]; return fig(-hw - 26, -h - 28, 2 * hw + l + 56, h + 58, P([A, B, G], SKY) + L(...G, ...R) + L(...A, ...R, { color: BLUE }) + T(0, -h - 14, 'ㄱ') + T(-hw - 12, 14, 'ㄴ') + T(hw, 18, 'ㄷ') + T(hw + l + 12, 14, 'ㄹ') + angle(A, B, G, 18, `${a}°`, RED, 16) + (sol ? angle(G, A, B, 15, `${b}°`, '#2f9e44', 18) + angle(G, A, R, 22, `${180 - b}°`, BLUE, 20) : '') + angle(R, A, G, 30, sol ? '' : '?', RED, 16) + [[A, B], [A, G], [G, R]].map(([p, q]) => { const x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, d = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (-(q[1] - p[1]) / d) * 6, ny = ((q[0] - p[0]) / d) * 6; return L(x - nx, y - ny, x + nx, y + ny, { color: RED }); }).join('')); }, true],
     ],
     'g4-quad': [

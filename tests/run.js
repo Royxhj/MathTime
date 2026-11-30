@@ -1,0 +1,155 @@
+// 문제 자동 검사. 설치할 것 없이 `node tests/run.js`로 실행한다. 문제가 있으면 내용을 보여 주고 실패(종료 코드 1)로 끝난다.
+// 화면(버튼, 저장 등)은 검사하지 않는다. 화면은 브라우저에서 직접 확인해야 한다
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.join(__dirname, '..');
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const errors = new Map();
+// 같은 오류는 한 번만 보여 주고 횟수를 센다
+const fail = (where, what) => { const k = `${where}: ${what}`; const e = errors.get(where + what.split('|')[0]); if (e) e.n++; else errors.set(where + what.split('|')[0], { k, n: 1 }); };
+const section = (name, f) => { const t = Date.now(), before = errors.size, info = f(); console.log(`${errors.size === before ? '✅' : '❌'} ${name}${info ? ` (${info})` : ''} ${Date.now() - t}ms`); };
+
+// ---------- 파일: index.html, sw.js, 버전 ----------
+const html = read('index.html'), sw = read('sw.js');
+const scripts = [...html.matchAll(/src="(js\/[^"?]+)\?v=(\d+)"/g)].map(m => [m[1], m[2]]);
+section('파일과 버전', () => {
+  const styles = [...html.matchAll(/href="(css\/[^"?]+)\?v=(\d+)"/g)].map(m => [m[1], m[2]]);
+  const vs = new Set([...scripts, ...styles].map(x => x[1])), cache = (sw.match(/mathtime-v(\d+)/) || [])[1];
+  if (vs.size !== 1 || !vs.has(cache)) fail('버전', `index.html의 ?v=${[...vs].join(', ')}와 sw.js의 v${cache}가 같아야 해요`);
+  for (const [f] of [...scripts, ...styles]) { if (!fs.existsSync(path.join(ROOT, f))) fail(f, '파일이 없어요'); if (!sw.includes(`"${f}"`)) fail(f, 'sw.js 목록에 없어서 인터넷 없이 쓸 수 없어요'); }
+  for (const m of sw.matchAll(/"((?:js|css|icons)\/[^"]+)"/g)) if (!fs.existsSync(path.join(ROOT, m[1]))) fail(m[1], 'sw.js 목록에 있지만 파일이 없어요');
+  const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+  for (const f of walk('js')) if (f.endsWith('.js') && !scripts.some(s => s[0] === f)) fail(f, 'index.html에서 불러오지 않아요');
+  for (const [f] of scripts) try { new vm.Script(read(f), { filename: f }); } catch (e) { fail(f, '문법 오류 ' + e.message); }
+  return `${scripts.length}개, v${cache}`;
+});
+
+// ---------- 문제 불러오기 (화면이 있어야 하는 파일은 뺀다) ----------
+global.window = global;
+const SCREEN = new Set(['js/store.js', 'js/fx.js', 'js/badges.js', 'js/drill.js', 'js/extras.js', 'js/room.js', 'js/events.js', 'js/keep.js', 'js/app.js']);
+for (const [f] of scripts) if (!SCREEN.has(f)) try { vm.runInThisContext(read(f), { filename: f }); } catch (e) { fail(f, '불러오지 못했어요 ' + e.message); }
+if (typeof MT === 'undefined' || !MT.curriculum) { console.log('문제를 불러오지 못했어요', [...errors.values()].map(e => e.k)); process.exit(1); }
+const units = MT.curriculum.flatMap(g => g.semesters.flatMap(s => s.units.map(u => ({ ...u, grade: g.grade }))));
+
+// ---------- 문제 하나 검사 ----------
+const BAD = /undefined|NaN|Infinity|\[object|\bnull\b/;
+const plain = h => String(h == null ? '' : h).replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<\/?span[^>]*>|<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+let made = 0;
+function check(where, p) {
+  made++;
+  const all = [p.q, p.pic, p.hint, ...(p.steps || []), ...(p.choices || [])].join(' ');
+  if (BAD.test(all)) return fail(where, `이상한 글자 | ${(all.match(/.{30}(undefined|NaN|Infinity|\[object|\bnull\b).{10}/) || [''])[0]}`);
+  if (!plain(p.q)) return fail(where, '문제 글이 없어요');
+  if (!p.hint || !(p.steps || []).length) return fail(where, '힌트나 풀이가 없어요');
+  const num = x => Number.isFinite(x) && x >= 0;
+  if (p.type === 'number') { if (!num(p.answer)) return fail(where, `답이 이상해요 | ${p.answer} ${plain(p.q).slice(0, 80)}`); if (String(p.answer).length > 14) return fail(where, `답의 소수가 너무 길어요 | ${p.answer}`); } else if (p.type === 'choice') {
+    if (!(p.choices.length >= 2 && Number.isInteger(p.answer) && p.answer >= 0 && p.answer < p.choices.length)) return fail(where, '보기나 정답 번호가 이상해요');
+    if (new Set(p.choices).size !== p.choices.length) return fail(where, `똑같은 보기가 있어요 | ${p.choices.map(plain).join(', ').slice(0, 80)}`);
+  } else if (p.type === 'multi') { if (!(p.fields.length === p.answer.length && p.answer.every(num))) return fail(where, '여러 칸 답이 이상해요'); } else if (p.type === 'fraction' || p.type === 'mixed') { if (!p.answer.every(x => Number.isInteger(x) && x >= 0) || !p.answer[p.answer.length - 1]) return fail(where, `분수 답이 이상해요 | ${p.answer}`); } else return fail(where, `모르는 문제 종류 | ${p.type}`);
+}
+const tryGen = (where, gen) => { try { return gen(); } catch (e) { fail(where, '만들다가 오류 ' + e.message); return null; } };
+const key = p => [plain(p.q), p.pic || '', (p.choices || []).slice().sort().join(), JSON.stringify(p.choices ? p.choices[p.answer] : p.answer)].join('|');
+// n번 만들어 검사하고, 서로 다른 문제가 least개보다 적으면 알린다
+function run(where, gen, n, least) { const kinds = new Set(); for (let k = 0; k < n; k++) { const p = tryGen(where, gen); if (!p) { if (gen.canFail) continue; return; } check(where, p); if (kinds.size < least) kinds.add(key(p)); } if (kinds.size < least) fail(where, `서로 다른 문제가 ${kinds.size}개뿐이에요 (${least}개 이상이어야 해요)`); }
+
+section('단원과 개념 설명', () => {
+  if (units.length !== 60) fail('단원', `60개여야 하는데 ${units.length}개예요`);
+  if (MT.curriculum.some(g => g.grade < 2 || g.grade > 6)) fail('단원', '2~6학년만 있어야 해요');
+  for (const u of units) { const d = MT.units[u.id]; if (!d || !(d.learn || []).length) { fail(u.id, '개념 설명이 없어요'); continue; } d.learn.forEach((s, i) => { const b = tryGen(`${u.id} 개념 ${i + 1}장`, () => (typeof s.body === 'function' ? s.body() : s.body)); if (!b || BAD.test(b + s.title)) fail(`${u.id} 개념 ${i + 1}장`, '내용이 없거나 이상한 글자가 있어요'); }); }
+  return `${units.length}단원`;
+});
+section('기본 문제 (단원마다 5단계)', () => { const a = made; for (const u of units) for (let lv = 0; lv < 5; lv++) run(`${u.id} ${lv + 1}단계`, () => MT.units[u.id].problem(lv), 300, 15); return `${made - a}문제`; });
+section('도전·심화·최상위', () => {
+  const a = made; let t = 0;
+  for (const u of units) {
+    if (MT.challenge[u.id]) run(`${u.id} 도전`, MT.challenge[u.id], 150, 3); else fail(u.id, '도전 문제가 없어요');
+    if ((MT.hard[u.id] || []).length < 3) fail(u.id, '심화 틀이 3개보다 적어요');
+    if ((MT.top[u.id] || []).length < 5) fail(u.id, '최상위 틀이 5개보다 적어요');
+    (MT.hard[u.id] || []).forEach((g, i) => { t++; run(`${u.id} 심화 ${i + 1}번`, g, 200, 8); });
+    (MT.top[u.id] || []).forEach((g, i) => { t++; run(`${u.id} 최상위 ${i + 1}번`, g, 200, 8); });
+  }
+  return `틀 ${t}개, ${made - a}문제`;
+});
+
+// 그림: 규칙이 모두 쓰이는지, 크기가 알맞은지, 문제에 없는 답이 그림에 적혀 있지 않은지
+section('최상위 그림', () => {
+  let pics = 0;
+  for (const [id, rules] of Object.entries(MT.topPics)) {
+    const used = new Set();
+    for (const g of [...MT.top[id], ...MT.hard[id]]) for (let k = 0; k < 80; k++) {
+      const p = tryGen(id, g); if (!p) break;
+      const t = plain(p.q), e = rules.find(x => x[0].test(t)); if (!e) continue;
+      if (p.pic) used.add(e); else continue;
+      pics++;
+      const m = p.pic.match(/viewBox="0 0 ([\d.-]+) ([\d.-]+)"/), where = `${id} 그림 ${e[0].source}`;
+      if (!m || !(m[1] > 0 && m[2] > 0 && m[1] <= 420 && m[2] <= 330)) fail(where, `그림 크기가 이상해요 | ${m && m[0]}`);
+      const inPic = [...p.pic.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(x => x[1]).join(' ').match(/\d+(\.\d+)?/g) || [], inQ = t.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) || [];
+      if (p.type === 'number' && inPic.includes(String(p.answer)) && !inQ.includes(String(p.answer)) && !/시계|눈금|방향을 바꾸어|1개씩 늘려|성냥개비|쌓기나무를 첫째|작은 삼각형/.test(t)) fail(where, `답이 그림에 적혀 있어요 | ${p.answer}`);
+      if (/그림으로 확인해요/.test(p.steps[0])) fail(where, '풀이 그림이 첫 단계에 있어서 힌트로 나와요');
+    }
+    for (const e of rules) if (!used.has(e)) fail(`${id} 그림 ${e[0].source}`, '한 번도 쓰이지 않았어요');
+  }
+  return `${pics}장`;
+});
+
+// ---------- 경시: 문제 글과 그림만 보고 다른 방법으로 다시 풀어 답을 비교한다 ----------
+const nums = t => (t.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+const raw = p => String(p.q).replace(/<(?!br)[^>]+>/g, '');
+const perms = a => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r])));
+const right = p => (p.choices ? p.choices[p.answer] : p.answer);
+// [문제 글에 들어 있는 말, (문제, 글, 숫자들) => 다시 푼 답 (배열이면 가능한 답 모두)]
+const SOLVE = [
+  ['비밀번호가 있어요', p => { const cl = raw(p).split('<br>').filter(x => x.startsWith('·')).map(x => ({ g: x.match(/· (\d) (\d) (\d)/).slice(1).map(Number), h: +((x.match(/자리까지 맞은 숫자 (\d)개/) || [])[1] || 0), n: +((x.match(/자리가 틀린 것 (\d)개/) || [])[1] || 0) })), out = [];
+    for (let v = 100; v < 1000; v++) { const c = String(v).split('').map(Number); if (new Set(c).size === 3 && cl.every(({ g, h, n }) => { let a = 0, b = 0; g.forEach((x, i) => { if (c[i] === x) a++; else if (c.includes(x)) b++; }); return a === h && b === n; })) out.push(v); } return out; }],
+  ['굵은 선으로 나눈 2×2칸', p => { const g = Array.from({ length: 4 }, () => Array(4).fill(0)); let star = null; for (const m of p.pic.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)) { const j = Math.floor(m[1] / 45), i = Math.floor(m[2] / 45); if (m[3] === '★') star = [i, j]; else g[i][j] = +m[3]; }
+    const rows = perms([1, 2, 3, 4]), out = new Set(); for (const a of rows) for (const b of rows) { if (![a, b].every((r, i) => r.every((v, j) => !g[i][j] || g[i][j] === v)) || a.some((v, j) => v === b[j]) || new Set([a[0], a[1], b[0], b[1]]).size < 4) continue; for (const c of rows) for (const d of rows) { const f = [a, b, c, d]; if (!f.every((r, i) => r.every((v, j) => !g[i][j] || g[i][j] === v)) || new Set([c[0], c[1], d[0], d[1]]).size < 4) continue; if ([0, 1, 2, 3].every(j => new Set(f.map(r => r[j])).size === 4)) out.add(f[star[0]][star[1]]); } } return [...out]; }],
+  ['딱 한 명만 거짓말', p => { const says = [...raw(p).matchAll(/<br>([가-힣]+): "([^"]+)"/g)].map(m => [m[1], m[2]]), who = says.map(x => x[0]); return who.filter(c => says.filter(([me, t]) => { const ok = t.startsWith('나는') ? c !== me : t.includes('않았') ? !t.startsWith(c) : t.startsWith(c); return !ok; }).length === 1); }],
+  ['아래로 내려간 쪽이 더 무거워요', (p, t) => { const e = [...p.pic.matchAll(/<text x="[\d.]+" y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)].map(m => [+m[1], m[2]]), pairs = []; for (let i = 0; i < e.length; i += 2) pairs.push([e[i], e[i + 1]].sort((a, b) => b[0] - a[0]).map(x => x[1])); // 아래에 있는(y가 큰) 쪽이 무겁다
+    const k = t.includes('둘째로') ? 1 : 2; return [...new Set(perms(p.choices).filter(o => pairs.every(([h, l]) => o.indexOf(h) < o.indexOf(l))).map(o => o[k]))]; }],
+  // 그림에 그린 개수가 문제의 개수와 같은지도 본다
+  ['저울이 평평할 때', (p, t, v) => { const rows = [...p.pic.matchAll(/<text[^>]*>((?:[●▲■] ?)+)<\/text>/g)].map(m => m[1].trim().split(' ')).filter((_, i) => i % 2 === 0).map(r => r.length); const want = [v[0], v[2], v[4]]; return want.every((x, i) => x === rows[i]) ? want[0] * want[1] * want[2] : `그림 ${rows}, 글 ${want}`; }],
+  ['숫자 피라미드', p => { const v = [...p.pic.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]), topV = +v[0], bottom = v.slice(1), out = []; for (let s = 0; s < 200; s++) { let r = bottom.map(x => (x === '★' ? s : +x)); while (r.length > 1) r = r.slice(1).map((x, i) => x + r[i]); if (r[0] === topV) out.push(s); } return out; }],
+  ['같은 그림은 같은 수를', p => { const eq = [...raw(p).matchAll(/(\S+) \+ (\S+)(?: \+ (\S+))? = (\d+|□)/g)].map(m => [[m[1], m[2], m[3]].filter(Boolean).map(x => x.replace(/^.*<br>/, '')), m[4]]), names = [...new Set(eq.flatMap(e => e[0]))], out = new Set(); for (let a = 1; a < 40; a++) for (let b = 1; b < 40; b++) for (let c = 1; c < 40; c++) { const val = { [names[0]]: a, [names[1]]: b, [names[2]]: c }, sum = e => e[0].reduce((x, n) => x + val[n], 0); if (eq.every(e => e[1] === '□' || sum(e) === +e[1])) out.add(sum(eq.find(e => e[1] === '□'))); } return [...out]; }],
+  ['작은 직사각형의 넓이', p => { const [a, b, c] = [...p.pic.matchAll(/<text[^>]*>(\d+)<\/text>/g)].map(m => +m[1]); return (b * c) / a; }],
+  ['🚧가 있는 곳은 지나갈 수 없어요', p => { const at = [...p.pic.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>🚧/g)][0].slice(1).map(v => v / 52), c = [...p.pic.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"/g)].map(m => [m[1] / 52, m[2] / 52]), [s, e] = c; const go = (x, y) => (x > e[0] || y < e[1] || (x === at[0] && y === at[1]) ? 0 : x === e[0] && y === e[1] ? 1 : go(x + 1, y) + go(x, y - 1)); return go(s[0], s[1]); }],
+  ['씨름 대회에', (p, t, [n]) => { let left = n, games = 0; while (left > 1) { games += Math.floor(left / 2); left = Math.ceil(left / 2); } return games + (t.includes('3위를 정하는') ? 1 : 0); }],
+  ['한 줄로 서 있어요', (p, t, [a, b, c]) => { for (let n = 1; n < 100; n++) if (n - b + 1 - a - 1 === c) return n; return -1; }],
+  ['배 한 척으로 강을 건너려고', (p, t, [n, m]) => { let left = n, trips = 0; for (;;) { left -= Math.min(m, left); trips++; if (!left) return trips; left++; trips++; } }],
+  ['가벼운 가짜예요', (p, t, [n]) => { const f = [0, 0]; for (let k = 2; k <= n; k++) { f[k] = 99; for (let a = 1; 2 * a <= k; a++) f[k] = Math.min(f[k], 1 + Math.max(f[a], f[k - 2 * a] || 0)); } return f[n]; }],
+  ['엘리베이터가 있어요', (p, t, v) => { const [, a, sec, , b] = v; return (sec / (a - 1)) * (b - 1); }],
+  ['사람의 구슬이 모두', (p, t) => { const g = [...t.matchAll(/([가-힣]+)에게 (\d+)개/g)].map(m => [m[1], +m[2]]), names = t.match(/^([가-힣]+), ([가-힣]+), ([가-힣]{2})/).slice(1), k = +t.match(/모두 (\d+)개씩/)[1], who = t.match(/처음에 ([가-힣]{2})/)[1]; for (let x = 0; x < 100; x++) { let h = x; g.forEach(([to, n], i) => { if (names[i] === who) h -= n; if (to === who) h += n; }); if (h === k) return x; } return -1; }],
+  ['1번 학생은 모든 사물함을', (p, t, [n]) => { const o = Array(n + 1).fill(false); for (let s = 1; s <= n; s++) for (let k = s; k <= n; k += s) o[k] = !o[k]; return o.filter(Boolean).length; }],
+  ['끝에 0이 몇 개', (p, t, v) => { let x = 1n; const n = v[3]; for (let k = 2; k <= n; k++) x *= BigInt(k); return String(x).match(/0*$/)[0].length; }],
+  ['번 곱한 수의 일의 자리', (p, t, [b, n]) => Number(BigInt(b) ** BigInt(n) % 10n)],
+  ['우물 바닥에 달팽이', (p, t, [h, up, down]) => { let at = 0, d = 0; for (;;) { d++; at += up; if (at >= h) return d; at -= down; } }],
+  ['연속하는 자연수 2개 이상의 합', (p, t, [s]) => { let c = 0; for (let a = 1; a < s; a++) { let x = a, b = a; while (x < s) x += ++b; if (x === s && b > a) c++; } return c; }],
+];
+section('경시 (다른 방법으로 다시 풀기)', () => {
+  const a = made, hit = new Map();
+  const B = MT.contest.BANK;
+  for (const band of ['lo', 'hi']) if (B.filter(b => b.bands.includes(band)).length < 20) fail('경시 ' + band, '유형이 20개보다 적어요');
+  B.forEach((b, i) => {
+    let none = 0, n = 0; const kinds = new Set(), where = `경시 ${i + 1}번 ${b.cat}`;
+    for (let k = 0; k < 120; k++) {
+      const p = tryGen(where, b.gen); if (!p) { none++; continue; }
+      n++; check(where, p); kinds.add(key(p));
+      const t = plain(p.q), s = SOLVE.find(x => t.includes(x[0]));
+      if (!s) continue;
+      hit.set(s[0], (hit.get(s[0]) || 0) + 1);
+      let v; try { v = s[1](p, t, nums(t)); } catch (e) { fail(where, `다시 풀지 못했어요 | ${e.message}`); continue; }
+      const list = Array.isArray(v) ? v : [v];
+      if (list.length !== 1) fail(where, `답이 ${list.length}개예요 | ${list.slice(0, 5)} ${t.slice(0, 100)}`);
+      else if (String(list[0]) !== String(right(p))) fail(where, `다시 푼 답 ${list[0]}, 적힌 답 ${right(p)} | ${t.slice(0, 120)}`);
+    }
+    if (none > 6) fail(where, `문제를 만들지 못한 때가 많아요 | ${none}/120`);
+    if (kinds.size < 4) fail(where, `서로 다른 문제가 ${kinds.size}개뿐이에요`);
+  });
+  for (const s of SOLVE) if (!hit.get(s[0])) fail('다시 풀기', `맞는 문제가 없어요: ${s[0]}`);
+  const pic = B.filter(b => { for (let k = 0; k < 8; k++) { const p = b.gen(); if (p && (p.pic || /<svg|<table/.test(p.q))) return true; } return false; }).length;
+  return `유형 ${B.length}개, 다시 풀어 본 유형 ${hit.size}개, 그림 있는 유형 ${pic}개, ${made - a}문제`;
+});
+
+section('캐릭터 그림', () => { let n = 0; for (const k of ['bird', 'dino', 'cat', 'dog', 'sea', 'plant', 'bug', 'frog', 'horse']) { const set = new Set(); for (let i = 0; i < 14; i++) { const s = MT.petArt(k, i, 0.5); n++; set.add(s); if (BAD.test(s)) fail(`${k} ${i + 1}단계`, '그림에 이상한 글자가 있어요'); } if (set.size !== 14) fail(k, '똑같이 생긴 단계가 있어요'); } return `${n}장`; });
+
+console.log(`\n문제 ${made.toLocaleString('ko-KR')}개를 검사했어요.`);
+if (errors.size) { console.log(`❌ 고칠 것 ${errors.size}가지`); for (const { k, n } of errors.values()) console.log(` - ${k}${n > 1 ? ` (같은 오류 ${n}번)` : ''}`); process.exit(1); }
+console.log('✅ 모두 괜찮아요!');

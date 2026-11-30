@@ -656,6 +656,26 @@
   }
 
   // ---------- 경시·추론 ----------
+  // 한 판 10문제: 최근에 낸 유형은 뒤로 미루고, 최근에 낸 문제(100개)와 똑같은 문제는 피한다
+  function contestRound(band, n = 10) {
+    const d = S.data(), seen = (d.seen = d.seen || {}), keys = seen.contest || [], slot = 'contest-' + band;
+    const all = MT.contest.BANK.map((b, i) => ({ b, i })).filter(x => x.b.bands.includes(band));
+    const used = seen[slot] || [], at = x => used.lastIndexOf(x.i);
+    const order = MT.shuffle(all).sort((x, y) => at(x) - at(y)), out = [], newKeys = [], newTypes = [];
+    for (const { b, i } of order) {
+      if (out.length >= n) break;
+      let p = null;
+      for (let t = 0; t < 25; t++) { const q = b.gen(); if (q) { p = q; if (!keys.includes(qKey(q))) break; } }
+      if (!p) continue;
+      out.push({ ...p, cat: b.cat, uid: 'contest' });
+      newKeys.push(qKey(p));
+      newTypes.push(i);
+    }
+    seen.contest = keys.concat(newKeys).slice(-100);
+    seen[slot] = used.concat(newTypes).slice(-60);
+    S.save();
+    return MT.shuffle(out);
+  }
   function viewContest(band) {
     const d = S.data(), best = (d.contest = d.contest || {}), B = MT.contest.BANDS, me = S.me();
     if (!B[band]) {
@@ -670,7 +690,7 @@
         </main>`;
       return;
     }
-    const list = MT.contest.round(band).map(p => ({ ...p, uid: 'contest' }));
+    const list = contestRound(band);
     runQuiz({
       title: `🧠 경시·추론 · ${B[band].name}`, back: '#/contest', total: list.length,
       next: i => list[i],

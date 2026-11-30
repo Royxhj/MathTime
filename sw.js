@@ -1,6 +1,7 @@
-// 오프라인 캐시. 캐시에 있으면 바로 보여 주고, 뒤에서 새 버전을 받아 다음 실행 때 반영한다.
-// 앱 파일을 추가·삭제하면 아래 목록을 고치고, 내용을 바꾸면 CACHE 숫자와 index.html의 ?v= 숫자를 함께 올린다.
-const CACHE = "mathtime-v25";
+// 오프라인 캐시. 저장해 둔 파일로 바로 열고, 새 버전은 모든 파일을 받은 다음 한꺼번에 바꾼다.
+// 앱 파일을 추가·삭제하면 아래 목록을 고친다. 앱 파일의 내용을 바꾸면 CACHE 숫자와 index.html의 ?v= 숫자를 꼭 함께 올린다.
+// 숫자를 올리지 않으면 이미 앱을 쓰던 사람에게는 바뀐 내용이 가지 않는다 (GitHub의 자동 검사가 확인한다).
+const CACHE = "mathtime-v26";
 
 const APP_FILES = [
   "./",
@@ -51,10 +52,12 @@ const APP_FILES = [
   "js/top/x4.js",
   "js/top/x5.js",
   "js/top/x6.js",
+  "js/more.js",
   "js/top/pics.js",
   "js/petart.js",
   "js/extras.js",
   "js/contest.js",
+  "js/contest2.js",
   "js/room.js",
   "js/events.js",
   "js/keep.js",
@@ -85,24 +88,19 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
 
+  // 저장해 둔 파일은 여기서 바꾸지 않는다. 하나씩 새로 받아 바꾸면 새 파일과 예전 파일이 섞일 수 있다.
+  // 새 버전은 위의 install에서 모든 파일을 새 저장소에 받은 다음 한꺼번에 바꾼다.
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(request, { ignoreSearch: true });
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) cache.put(request, response.clone());
-          return response;
-        })
-        .catch(() => null);
-
-      if (cached) {
-        event.waitUntil(network);
-        return cached;
+      if (cached) return cached;
+      try {
+        return await fetch(request);
+      } catch {
+        // 오프라인에서 처음 보는 주소로 들어오면 앱 첫 화면을 보여 준다.
+        const home = request.mode === "navigate" && (await cache.match("index.html"));
+        return home || Response.error();
       }
-      const response = await network;
-      if (response) return response;
-      // 오프라인에서 처음 보는 주소로 들어오면 앱 첫 화면을 보여 준다.
-      return request.mode === "navigate" ? cache.match("index.html") : Response.error();
     })
   );
 });

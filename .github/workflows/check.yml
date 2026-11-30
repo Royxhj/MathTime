@@ -1,0 +1,33 @@
+# 올릴 때마다 문제를 자동으로 검사한다. 결과는 GitHub의 Actions 탭에서 볼 수 있다
+name: 문제 검사
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 문제 검사
+        run: node tests/run.js
+      - name: 앱 파일이 바뀌었으면 버전도 올렸는지 확인
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then echo "이전 기록이 없어서 건너뛰어요"; exit 0; fi
+          if git diff --quiet "$BEFORE" HEAD -- js css icons index.html manifest.webmanifest; then echo "앱 파일은 바뀌지 않았어요"; exit 0; fi
+          old=$(git show "$BEFORE:sw.js" | grep -o 'mathtime-v[0-9]*' | head -1)
+          new=$(grep -o 'mathtime-v[0-9]*' sw.js | head -1)
+          echo "이전 $old, 지금 $new"
+          if [ "$old" = "$new" ]; then echo "::error::앱 파일이 바뀌었는데 버전이 그대로예요. sw.js의 CACHE와 index.html의 ?v=를 올려 주세요"; exit 1; fi
