@@ -284,8 +284,8 @@
       if (lvl === 1) { const a = R(2, 12); return { q: `한 모서리가 ${a} cm인 정육면체의 모든 모서리 길이의 합은?`, pic: D.cuboid(a, a, a, { color: C.orange, labels: [`${a} cm`] }), type: 'number', answer: 12 * a, unit: 'cm',
         hint: '정육면체는 모서리 12개의 길이가 모두 같아요.', steps: [`${a} × 12 = <b>${12 * a} cm</b>`] }; }
       if (lvl === 2) { const [qq, ans] = pick([['보이지 않는 모서리', 3], ['보이는 모서리', 9], ['보이는 꼭짓점', 7], ['보이는 면', 3]]);
-        return { q: `직육면체의 겨냥도에서 <b>${qq}</b>는 몇 개일까요?`, pic: D.cuboid(4, 2.5, 3), type: 'number', answer: ans, unit: '개',
-          hint: '실선은 보이는 모서리, 점선은 보이지 않는 모서리예요.', steps: [`${qq}를 세어 봐요.`, `<b>${ans}개</b>`] }; }
+        return { q: `직육면체의 겨냥도에서 <b>${qq}</b>${MT.p(qq, '은/는')} 몇 개일까요?`, pic: D.cuboid(4, 2.5, 3), type: 'number', answer: ans, unit: '개',
+          hint: '실선은 보이는 모서리, 점선은 보이지 않는 모서리예요.', steps: [`${MT.j(qq, '을/를')} 세어 봐요.`, `<b>${ans}개</b>`] }; }
       if (lvl === 3) { const a = R(2, 12); return { q: `모든 모서리 길이의 합이 ${12 * a} cm인 정육면체의 한 모서리는 몇 cm일까요?`, type: 'number', answer: a, unit: 'cm',
         hint: '정육면체의 모서리는 12개예요.', steps: [`${12 * a} ÷ 12 = <b>${a} cm</b>`] }; }
       const [qq, ans, u] = pick([['직육면체에서 한 면과 <b>수직인 면</b>은 몇 개일까요?', 4, '개'], ['직육면체에서 한 면과 <b>평행한 면</b>은 몇 개일까요?', 1, '개'], ['직육면체에서 서로 <b>평행한 면</b>은 모두 몇 쌍일까요?', 3, '쌍']]);

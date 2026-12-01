@@ -10,8 +10,8 @@
   H('g5-mixed',
     () => { const a = R(2, 9), b = R(2, 9), c = R(2, 6), with_ = (a + b) * c, without = a + b * c;
       const target = pick([with_, without]), right = target === with_ ? `(${a} + ${b}) × ${c}` : `${a} + (${b} × ${c})`;
-      if (with_ === without) return MT.hard['g5-mixed'][0]();
-      return { q: `계산 결과가 <b>${target}</b>이 되도록 괄호를 바르게 넣은 식을 골라 보세요.`, ...choice(right, [`(${a} + ${b}) × ${c}`, `${a} + (${b} × ${c})`, `${a} + ${b} × (${c})`].filter(x => x !== right)), hint: '괄호 안을 먼저 계산하면 결과가 어떻게 달라지는지 비교해요.',
+      if (with_ === without || a * (b + c) === target) return MT.hard['g5-mixed'][0]();
+      return { q: `계산 결과가 <b>${target}</b>이 되도록 괄호를 바르게 넣은 식을 골라 보세요.`, ...choice(right, [`(${a} + ${b}) × ${c}`, `${a} + (${b} × ${c})`, `${a} × (${b} + ${c})`].filter(x => x !== right)), hint: '괄호 안을 먼저 계산하면 결과가 어떻게 달라지는지 비교해요.',
         steps: [`(${a} + ${b}) × ${c} = ${with_}`, `${a} + ${b} × ${c} = ${without}`, `<b>${right}</b>`] }; },
     () => { const e = R(2, 5), a = R(30, 60), b = R(2, 6), c = R(2, 6), d = R(2, 9) * e, v = a - (b + c) * 2 + d / e;
       if (v <= 0) return MT.hard['g5-mixed'][1]();

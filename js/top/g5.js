@@ -8,7 +8,7 @@
   const fa = (n, d) => { [n, d] = simp(n, d); return d === 1 ? { type: 'number', answer: n } : n > d ? { type: 'mixed', answer: [Math.floor(n / d), n % d, d] } : { type: 'fraction', answer: [n, d] }; };
 
   T('g5-mixed',
-    () => { const a = R(3, 9), b = R(2, 6), c = R(2, 5), d = R(10, 40), ans = d + a * b - c * (a - 1);
+    () => { const a = R(3, 9), b = R(2, 6), c = R(2, 5), d = R(10, 40), ans = d + a * b - c * (a - 1); if (d + a * b - c * a < 1) return MT.top['g5-mixed'][0]();
       return N(`${d} + ${a} × ${b} − ${c} × (${a} − 1)를 계산하세요. 그리고 괄호를 지운 ${d} + ${a} × ${b} − ${c} × ${a} − 1과의 차를 구하세요.`, Math.abs(ans - (d + a * b - c * a - 1)), '', '곱셈과 괄호를 먼저 계산해요.', [`괄호 있음: ${d} + ${a * b} − ${c * (a - 1)} = ${ans}`, `괄호 없음: ${d} + ${a * b} − ${c * a} − 1 = ${d + a * b - c * a - 1}`, `차: <b>${Math.abs(ans - (d + a * b - c * a - 1))}</b>`]); },
     () => { const p = R(8, 15) * 100, q = R(3, 6), r = R(5, 12) * 100, s = R(2, 4), k = R(3, 5), total = p * q + r * s, each = total / k;
       if (total % k) return MT.top['g5-mixed'][0]();
@@ -105,6 +105,6 @@
     () => { const n = R(5, 8), avg = R(140, 150), newA = avg + R(1, 2), newk = R(1, 2);
       const add = newA * (n + newk) - avg * n;
       if (newk === 2 && add % 2) return MT.top['g5-avg'][0]();
-      return N(`모둠 학생 ${n}명의 키 평균이 ${avg}cm예요. 새로운 학생 ${newk}명이 들어와서 평균이 ${newA}cm가 되었어요. 새로 온 학생${newk > 1 ? `들의 키의 평균` : '의 키'}은 몇 cm일까요?`, add / newk, 'cm', '키의 합이 얼마나 늘었는지 구해요.', [`처음 합: ${avg} × ${n} = ${avg * n}cm`, `나중 합: ${newA} × ${n + newk} = ${newA * (n + newk)}cm`, `늘어난 합: ${add}cm${newk > 1 ? ` → ${add} ÷ ${newk}` : ''} = <b>${add / newk}cm</b>`]); },
+      return N(`모둠 학생 ${n}명의 키 평균이 ${avg}cm예요. 새로운 학생 ${newk}명이 들어와서 평균이 ${newA}cm가 되었어요. 새로 온 학생${newk > 1 ? '들의 키의 평균은' : '의 키는'} 몇 cm일까요?`, add / newk, 'cm', '키의 합이 얼마나 늘었는지 구해요.', [`처음 합: ${avg} × ${n} = ${avg * n}cm`, `나중 합: ${newA} × ${n + newk} = ${newA * (n + newk)}cm`, `늘어난 합: ${add}cm${newk > 1 ? ` → ${add} ÷ ${newk}` : ''} = <b>${add / newk}cm</b>`]); },
   );
 })();

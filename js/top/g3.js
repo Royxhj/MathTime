@@ -25,9 +25,8 @@
     () => { const a = R(3, 9), b = R(2, 9), c = a * b;
       const lo = R(1, 3), cnt = Array.from({ length: 50 }, (_, i) => i + 1).filter(x => x % a === 0 && x % b === 0).length;
       return N(`1부터 50까지의 수 중에서 ${a}로도 나누어떨어지고 ${b}로도 나누어떨어지는 수는 몇 개일까요?`, cnt, '개', `${a}단과 ${b}단에 함께 나오는 수를 찾아요.`, [`두 단에 함께 나오는 가장 작은 수: ${MT.lcm(a, b)}`, `50까지 ${MT.lcm(a, b)}의 배수: <b>${cnt}개</b>`]); },
-    () => { const kids = R(3, 8), each = R(3, 9), extra = R(1, kids - 1), more = R(2, 5);
-      const total = kids * each;
-      return N(`사탕을 ${kids}명이 똑같이 나누면 한 명이 ${each}개씩 가져요. 같은 사탕을 ${kids * more}명이 똑같이 나눈다면 한 명이 몇 개씩 가져야 할까요? (나누어떨어지지 않으면 남는 것은 버려요)`, Math.floor(total / (kids * more)), '개', '먼저 사탕 전체 개수를 구해요.', [`전체: ${kids} × ${each} = ${total}개`, `${total} ÷ ${kids * more} = <b>${Math.floor(total / (kids * more))}</b>${total % (kids * more) ? ` … ${total % (kids * more)}` : ''}`]); },
+    () => { const kids = R(3, 8), more = R(2, 4), each = more * R(2, Math.floor(9 / more));
+      return N(`사탕을 ${kids}명이 똑같이 나누면 한 명이 ${each}개씩 가져요. 같은 사탕을 ${kids * more}명이 똑같이 나눈다면 한 명이 몇 개씩 가질까요?`, each / more, '개', `사람 수가 ${more}배가 되면 한 명이 가지는 사탕 수는 어떻게 될까요?`, [`${kids * more}명은 ${kids}명의 ${more}배예요. 사탕 수는 그대로이니 한 명의 몫을 ${more}로 나누어요.`, `${each} ÷ ${more} = <b>${each / more}개</b>`]); },
   );
 
   T('g3-mul1',
@@ -43,7 +42,7 @@
     () => { const run = pick([5, 6, 8, 10]), hrs = R(1, 2), lap = R(20, 45), laps = R(2, 4), sec = (hrs * 60 + lap) * 60;
       const t = lap * laps;
       return N(`호수 한 바퀴를 도는 데 ${lap}분이 걸려요. ${laps}바퀴를 돌고, 바퀴 사이에 ${run}분씩 쉬었다면 모두 몇 분 걸렸을까요?`, t + run * (laps - 1), '분', `쉬는 것은 ${laps - 1}번이에요.`, [`도는 시간: ${lap} × ${laps} = ${t}분`, `쉬는 시간: ${run} × ${laps - 1} = ${run * (laps - 1)}분`, `<b>${t + run * (laps - 1)}분</b> (= ${Math.floor((t + run * (laps - 1)) / 60)}시간 ${(t + run * (laps - 1)) % 60}분)`]); },
-    () => { const km = R(2, 5), m = R(100, 900), back = R(500, 2500), tot = km * 1000 + m + back;
+    () => { const km = R(2, 5), m = R(100, 900), back = R(500, 1900), tot = km * 1000 + m + back;
       return N(`집에서 도서관까지 ${km}km ${m}m 걸어갔다가, 오는 길에 ${back}m 떨어진 공원에 들렀다가 집으로 왔어요. 공원에서 집까지는 ${fmt(km * 1000 + m - back)}m예요. 모두 몇 m를 걸었을까요?`, (km * 1000 + m) + back + (km * 1000 + m - back), 'm', '1km = 1000m로 바꾸어 모두 더해요.', [`가는 길: ${fmt(km * 1000 + m)}m`, `도서관 → 공원: ${fmt(back)}m, 공원 → 집: ${fmt(km * 1000 + m - back)}m`, `<b>${fmt(2 * (km * 1000 + m))}m</b>`]); },
   );
 

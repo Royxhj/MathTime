@@ -136,7 +136,7 @@
         const name = `${c != null ? COLS[c][0] + ' ' : ''}${k != null ? KINDS[k] : '도형'}`;
         const ans = cnt(c, k);
         if (ans === 0) return this.problem(lvl);
-        return { q: `<b>${name}</b>는 몇 개일까요?`, pic, type: 'number', answer: ans, unit: '개',
+        return { q: `<b>${name}</b>${MT.p(name, '은/는')} 몇 개일까요?`, pic, type: 'number', answer: ans, unit: '개',
           hint: '세면서 표시를 하면 두 번 세거나 빠뜨리지 않아요.',
           steps: [`${c != null ? COLS[c][0] : ''}${c != null && k != null ? '이면서 ' : ''}${k != null ? KINDS[k] + ' 모양' : ''}인 것만 골라 세요.`, `모두 <b>${ans}개</b>`] };
       }

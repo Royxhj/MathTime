@@ -109,6 +109,8 @@ MT.subCols = (a, b) => {
     const y = Math.floor(b / 10 ** k) % 10, orig = Math.floor(a / 10 ** k) % 10;
     if (k >= String(b).length && y === 0 && !borrow) break;
     let txt = `${MT.PLACE[k]}의 자리: `;
+    // 0에서 받아내려 준 자리는 윗자리에서 10을 먼저 받아 9가 남는다
+    if (borrow && orig === 0) { txt += `0에서는 줄 수 없어서 ${MT.PLACE[k + 1]}의 자리에서 10을 받아내려요. 그중 1을 아랫자리에 주고 9가 남아요. `; x = 9; borrow = 1; top[k] = '9'; txt += `${x} − ${y} = <b>${x - y}</b>`; lines.push(txt); continue; }
     if (borrow) txt += `(받아내려 주고 ${x} 남음) `;
     borrow = 0;
     if (x < y) { txt += `${MT.j(x, '에서/에서')} ${MT.j(y, '을/를')} 뺄 수 없어서 ${MT.PLACE[k + 1]}의 자리에서 10을 받아내려요. `; x += 10; borrow = 1; }

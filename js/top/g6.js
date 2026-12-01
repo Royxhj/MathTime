@@ -25,10 +25,10 @@
   );
 
   T('g6-decdiv1',
-    () => { const k = R(3, 8), each = R(12, 48) / 10, tot = round(each * k, 2), cut = R(2, 4);
+    () => { const k = R(3, 8), each = R(12, 48) / 10, tot = round(each * k, 2), cut = [2, 4, 5][R(0, 2)];
       return N(`길이가 ${tot}m인 철사를 똑같이 ${k}도막으로 나눈 다음, 한 도막을 다시 똑같이 ${cut}도막으로 나누었어요. 가장 짧은 도막의 길이는 몇 m일까요?`, round(each / cut, 4), 'm', '차례로 나누어요.', [`${tot} ÷ ${k} = ${each}m`, `${each} ÷ ${cut} = <b>${round(each / cut, 4)}m</b>`]); },
-    () => { const w = R(15, 45) / 10, k = R(3, 7), wrong = round(w * k, 2);
-      return N(`어떤 소수를 ${k}로 나누어야 할 것을 잘못하여 곱했더니 ${wrong}가 되었어요. 바르게 계산하면 얼마인지 소수 셋째 자리에서 반올림해서 써요.`, round(Math.round(w / k * 100) / 100, 2), '', '먼저 어떤 소수를 구해요.', [`어떤 소수: ${wrong} ÷ ${k} = ${w}`, `${w} ÷ ${k} = ${round(w / k, 5)}…`, `반올림: <b>${round(Math.round(w / k * 100) / 100, 2)}</b>`]); },
+    () => { const k = R(3, 8), x = R(12, 95) / 100, w = round(x * k, 2), wrong = round(w * k, 2);
+      return N(`어떤 소수를 ${k}로 나누어야 할 것을 잘못하여 ${k}를 곱했더니 ${wrong}가 되었어요. 바르게 계산하면 얼마일까요?`, x, '', '먼저 어떤 소수를 구해요.', [`어떤 소수: ${wrong} ÷ ${k} = ${w}`, `바르게 계산하면 ${w} ÷ ${k} = <b>${x}</b>`]); },
   );
 
   T('g6-ratio',

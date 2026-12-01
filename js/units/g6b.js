@@ -47,7 +47,7 @@
         const what = lvl === 0 ? '모서리' : pick(['면', '꼭짓점', '모서리']);
         const val = kind === 'prism' ? { 면: n + 2, 모서리: 3 * n, 꼭짓점: 2 * n }[what] : { 면: n + 1, 모서리: 2 * n, 꼭짓점: n + 1 }[what];
         const rule = kind === 'prism' ? { 면: '(밑면의 변의 수) + 2', 모서리: '(밑면의 변의 수) × 3', 꼭짓점: '(밑면의 변의 수) × 2' }[what] : { 면: '(밑면의 변의 수) + 1', 모서리: '(밑면의 변의 수) × 2', 꼭짓점: '(밑면의 변의 수) + 1' }[what];
-        return { q: `${nm}의 <b>${what}</b>은 몇 개일까요?`, pic: D.solid(n, kind), type: 'number', answer: val, unit: '개',
+        return { q: `${nm}의 <b>${what}</b>${MT.p(what, '은/는')} 몇 개일까요?`, pic: D.solid(n, kind), type: 'number', answer: val, unit: '개',
           hint: `밑면이 ${NM[n]}각형이에요. 밑면의 변의 수를 이용해요.`, steps: [`밑면의 변의 수: ${n}`, `${what} = ${rule}`, `<b>${val}개</b>`] };
       }
       if (lvl === 3) {
@@ -150,7 +150,7 @@
         N = k * d; Dd = c; q = `${k} ÷ ${f(c, d)} = □`; steps = [`${k} × ${f(d, c)}`, `= ${f(k * d, c)}`, `답: <b>${show(k * d, c)}</b>`];
       } else {
         const d = R(3, 10), c = R(1, 3), t = R(2, 5);
-        if (c * t >= 3 * d) return this.problem(4);
+        if (c >= d || c * t >= 3 * d) return this.problem(4);
         const a = c * t;
         N = t; Dd = 1; q = `주스 ${show(a, d)} L를 한 컵에 ${f(c, d)} L씩 나누어 담으면 몇 컵이 될까요?`;
         steps = [`${show(a, d)} ÷ ${f(c, d)}`, `${f(a / gcd(a, d), d / gcd(a, d))} ÷ ${f(c, d)} = ${a} ÷ ${c} (통분하면 분자끼리)`, `<b>${t}컵</b>`];

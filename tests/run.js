@@ -33,6 +33,18 @@ const units = MT.curriculum.flatMap(g => g.semesters.flatMap(s => s.units.map(u 
 // ---------- 문제 하나 검사 ----------
 const BAD = /undefined|NaN|Infinity|\[object|\bnull\b/;
 const plain = h => String(h == null ? '' : h).replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<\/?span[^>]*>|<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+// 조사가 앞말의 받침과 맞지 않는 곳을 찾는다 (가을, 마을처럼 조사가 아닌 글자는 뺀다)
+const bat = c => (c.charCodeAt(0) - 0xac00) % 28 > 0;
+const wrongJosa = t => {
+  for (const m of t.matchAll(/([가-힣]+)([가-힣])(를|을|와|은|는)(?=[\s.,?!)]|$)/g)) {
+    const w = m[1] + m[2] + m[3], b = bat(m[2]);
+    if ((m[3] === '를' || m[3] === '와') && b) return w;
+    if (m[3] === '을' && !b && !/(가을|마을|고을|노을|저을)$/.test(w)) return w;
+    if (m[3] === '은' && !b && !/(나은|이은|지은|가은|하은|다은)$/.test(w)) return w;
+    if (m[3] === '는' && b && /(도형|모양|꼭짓점|모서리|면|각형|기둥|뿔|원|점|길이|넓이|부피|사람|동생|연필|구슬|사탕|책)는$/.test(w)) return w;
+  }
+  return null;
+};
 let made = 0;
 function check(where, p) {
   made++;
@@ -42,6 +54,11 @@ function check(where, p) {
   if (!p.hint || !(p.steps || []).length) return fail(where, '힌트나 풀이가 없어요');
   const mid = /^m\d-/.test(where); // 음수 답은 중학교에만 있다
   const num = x => Number.isFinite(x) && (mid || x >= 0);
+  if (!mid && /^g\d-/.test(where)) {
+    const words = [p.q, p.hint, ...(p.steps || []), ...(p.choices || [])].map(plain), minus = words.join(' | ').match(/.{0,30}(?:^|[^\d.)\s가-힣a-zA-Z~])-\d.{0,20}|.{0,30}[가-힣,(=] ?-\d.{0,20}/);
+    if (minus) return fail(where, `초등 문제에 음수가 있어요 | ${minus[0]}`);
+    for (const t of words) { const j = wrongJosa(t); if (j) return fail(where, `조사가 맞지 않아요: ${j} | ${t.slice(0, 80)}`); }
+  }
   if (mid) {
     if (!p.steps.some(x => x.includes('<b>'))) return fail(where, `풀이에 답 표시가 없어요 | ${plain(p.q).slice(0, 60)}`);
     if (/[{}^]/.test([p.q, p.hint, ...p.steps, ...(p.choices || [])].join(' ').replace(/<svg[\s\S]*?<\/svg>/g, ''))) return fail(where, `바뀌지 않은 수식이 있어요 | ${[p.q, p.hint, ...p.steps].join(' ').slice(0, 160)}`);
@@ -160,6 +177,9 @@ section('경시 (다른 방법으로 다시 풀기)', () => {
   const pic = B.filter(b => { for (let k = 0; k < 8; k++) { const p = b.gen(); if (p && (p.pic || /<svg|<table/.test(p.q))) return true; } return false; }).length;
   return `유형 ${B.length}개, 다시 풀어 본 유형 ${hit.size}개, 그림 있는 유형 ${pic}개, ${made - a}문제`;
 });
+
+// ---------- 초등: 문제 글과 그림만 보고 다른 방법으로 다시 푼다 (tests/elem) ----------
+section('초등 (다시 풀어서 답 비교하기)', () => { const low = units.filter(u => u.grade < 7), info = require('./elem')(low, fail, process.argv.includes('--solve')); return info; });
 
 // ---------- 중학교: 문제의 식을 읽고, 적힌 답을 넣어서 맞는지 확인한다 ----------
 const FRAC = /<span class="frac"><span class="fn">((?:(?!<span class="frac">)[\s\S])*?)<\/span><span class="fd">((?:(?!<span class="frac">)[\s\S])*?)<\/span><\/span>/;

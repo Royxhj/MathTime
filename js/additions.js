@@ -48,7 +48,7 @@
   mix('g2-shape', [1, 2, 3, 4], 0.35, () => {
     if (Math.random() < 0.55) {
       const [e, nm, kind] = pick(SOLID);
-      return { q: `${nm} ${e}는 어떤 모양일까요?`, pic: D.svg(110, 100, D.emoji(55, 50, e, 80)), ...choice(kind, ['직육면체', '원기둥', '구']),
+      return { q: `${e} ${MT.j(nm, '은/는')} 어떤 모양일까요?`, pic: D.svg(110, 100, D.emoji(55, 50, e, 80)), ...choice(kind, ['직육면체', '원기둥', '구']),
         hint: '평평한 면이 있는지, 둥근 면이 있는지 살펴봐요.', steps: [`${nm}의 모양을 떠올려 봐요.`, `<b>${kind}</b> 모양이에요.`] };
     }
     const hs = [[R(0, 1), R(1, 2)], [R(1, 2), R(1, 2)]], n = hs.flat().reduce((a, b) => a + b);

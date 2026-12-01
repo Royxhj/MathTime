@@ -89,13 +89,13 @@
     // 개념 설명: js/lessons/g4.js
     problem(lvl) {
       const step = lvl >= 3 ? 2 : 1, v = data(step), lab = SPORTS.slice(0, 4), g = D.barGraph(lab, v, { unit: '명', step });
-      if (lvl === 0) { const k = R(0, 3); return { q: `${lab[k]}를 좋아하는 학생은 몇 명일까요?`, pic: g, type: 'number', answer: v[k], unit: '명',
+      if (lvl === 0) { const k = R(0, 3); return { q: `${MT.j(lab[k], '을/를')} 좋아하는 학생은 몇 명일까요?`, pic: g, type: 'number', answer: v[k], unit: '명',
         hint: '막대 끝과 같은 높이의 눈금을 읽어요.', steps: [`${lab[k]} 막대 끝 → 눈금 ${v[k]}`, `<b>${v[k]}명</b>`] }; }
       if (lvl === 1) { const k = v.indexOf(Math.max(...v)); return { q: '가장 많은 학생이 좋아하는 운동은?', pic: g, ...choice(lab[k], lab),
         hint: '막대가 가장 긴 것을 찾아요.', steps: [`가장 긴 막대: <b>${lab[k]}</b> (${v[k]}명)`] }; }
       if (lvl === 2 || lvl === 3) {
         const [a, b] = distinct(0, 3, 2), hi = v[a] > v[b] ? a : b, lo = hi === a ? b : a;
-        return { q: `${lab[hi]}를 좋아하는 학생은 ${lab[lo]}를 좋아하는 학생보다 몇 명 더 많을까요?`, pic: g, type: 'number', answer: v[hi] - v[lo], unit: '명',
+        return { q: `${MT.j(lab[hi], '을/를')} 좋아하는 학생은 ${MT.j(lab[lo], '을/를')} 좋아하는 학생보다 몇 명 더 많을까요?`, pic: g, type: 'number', answer: v[hi] - v[lo], unit: '명',
           hint: step > 1 ? '세로 눈금 한 칸이 몇 명인지 먼저 확인해요.' : '두 막대의 값을 읽고 빼요.', steps: [`${lab[hi]}: ${v[hi]}명, ${lab[lo]}: ${v[lo]}명`, `${v[hi]} − ${v[lo]} = <b>${v[hi] - v[lo]}명</b>`] };
       }
       return { q: '조사한 학생은 모두 몇 명일까요?', pic: g, type: 'number', answer: v.reduce((a, b) => a + b), unit: '명',
