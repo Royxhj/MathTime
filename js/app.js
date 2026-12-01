@@ -274,6 +274,7 @@
           <a href="#/pet">🐣<span>내 캐릭터</span></a>
           <a href="#/room">🏠<span>캐릭터 방</span></a>
           <a href="#/mission">🎯<span>미션·이벤트</span></a>
+          <a href="#/prep">📝<span>시험 대비</span></a>
           <a href="#/contest">🧠<span>경시·추론</span></a>
           <a href="#/battle">⚔️<span>둘이서 대결</span></a>
           <a href="#/family">👨‍👩‍👧<span>가족 순위</span></a>
@@ -295,6 +296,7 @@
     const st = S.data().stars;
     $app.innerHTML = header(`${g.icon} ${MT.gradeName(g.grade)}`, '#/') + `
       <main class="wrap">
+        <a class="card contest-card prep-card" href="#/prep/${g.grade}"><span class="mc-icon">📝</span><span class="mc-body"><b>시험 대비</b><small>시험 범위와 시간을 정해서 풀고, 약한 단원을 찾아요</small></span><span class="go">▶</span></a>
         ${g.semesters.map((s, si) => `
           <div class="sem-head"><h2 class="sec-title">${s.name}</h2>
             <a class="btn mini exam-link" href="#/exam/${g.grade}-${si}">📋 ${s.name} 총정리${S.data().exams[`sem${g.grade}-${si}`] ? ` · 최고 ${S.data().exams[`sem${g.grade}-${si}`].best}점` : ''}</a></div>
@@ -1311,7 +1313,7 @@
     .observe($app, { childList: true, subtree: true });
   MT.fixJosa = fixJosa;
 
-  MT.ui = { freshProblem, variantOf, app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
+  MT.ui = { tuneSkill, freshProblem, variantOf, app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
   applySettings();
   window.addEventListener('hashchange', route);
   route();

@@ -25,7 +25,7 @@ section('파일과 버전', () => {
 
 // ---------- 문제 불러오기 (화면이 있어야 하는 파일은 뺀다) ----------
 global.window = global;
-const SCREEN = new Set(['js/store.js', 'js/fx.js', 'js/badges.js', 'js/drill.js', 'js/extras.js', 'js/room.js', 'js/events.js', 'js/keep.js', 'js/app.js']);
+const SCREEN = new Set(['js/store.js', 'js/fx.js', 'js/badges.js', 'js/drill.js', 'js/extras.js', 'js/room.js', 'js/events.js', 'js/keep.js', 'js/prep.js', 'js/app.js']);
 for (const [f] of scripts) if (!SCREEN.has(f)) try { vm.runInThisContext(read(f), { filename: f }); } catch (e) { fail(f, '불러오지 못했어요 ' + e.message); }
 if (typeof MT === 'undefined' || !MT.curriculum) { console.log('문제를 불러오지 못했어요', [...errors.values()].map(e => e.k)); process.exit(1); }
 const units = MT.curriculum.flatMap(g => g.semesters.flatMap(s => s.units.map(u => ({ ...u, grade: g.grade }))));

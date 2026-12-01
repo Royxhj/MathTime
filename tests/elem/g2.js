@@ -180,7 +180,7 @@ const units = {
     [/(덧셈|곱셈)표에서 \?/, (v, t, p, m) => { const r = table(p.pic), y = r.findIndex(x => x.includes('?')), x = r[y].indexOf('?'); return m[1] === '덧셈' ? +r[y][0] + +r[0][x] : r[y][0] * r[0][x]; }],
     ['같은 달에서', v => range(1, 31, d => (d - v[0]) % 7 === 0)[v[1] - 1]],
     ['번째에 올 모양', (v, t) => { const c = cycle([...t.split('…')[0].trim()]); return c[(v[0] - 1) % c.length]; }],
-    [/^규칙을 찾아 □에 알맞은 수를 써 보세요\. \/ (.+), □$/, v => { const d = v.slice(1).map((x, i) => x - v[i]); return v[v.length - 1] + d[d.length - 1] + step(d); }],
+    [/^규칙을 찾아 □에 알맞은 수를 써 보세요\. \/ ([\d, ]+), □$/, v => { const d = v.slice(1).map((x, i) => x - v[i]); return v[v.length - 1] + d[d.length - 1] + step(d); }],
     ['부터 9단까지의 곱셈표에서', v => sum(range(1, 9).map(a => cnt(1, 9, b => a * b === v[2])))],
     [/^\S+ \S+ .*…? ?이 규칙으로 \d+개를 늘어놓으면 (\S+?)[은는] /, (v, t, p, m) => { const c = cycle(t.split('…')[0].trim().split(' ')); return cnt(0, v[0] - 1, i => c[i % c.length] === m[1]); }],
     [/^규칙을 찾아 \d+번째 수를/, v => { const a = v.slice(1, -1), d = a.slice(1).map((x, i) => x - a[i]); let x = a[0]; if (d.every((y, i) => i < 2 || y === d[i - 2])) { for (let k = 1; k < v[0]; k++) x += d[(k - 1) % 2]; return x; } const dd = step(d); for (let k = 1, s = d[0]; k < v[0]; k++, s += dd) x += s; return x; }],

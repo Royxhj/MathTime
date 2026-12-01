@@ -1,7 +1,7 @@
 // 오프라인 캐시. 저장해 둔 파일로 바로 열고, 새 버전은 모든 파일을 받은 다음 한꺼번에 바꾼다.
 // 앱 파일을 추가·삭제하면 아래 목록을 고친다. 앱 파일의 내용을 바꾸면 CACHE 숫자와 index.html의 ?v= 숫자를 꼭 함께 올린다.
 // 숫자를 올리지 않으면 이미 앱을 쓰던 사람에게는 바뀐 내용이 가지 않는다 (GitHub의 자동 검사가 확인한다).
-const CACHE = "mathtime-v30";
+const CACHE = "mathtime-v31";
 
 const APP_FILES = [
   "./",
@@ -53,6 +53,7 @@ const APP_FILES = [
   "js/top/x5.js",
   "js/top/x6.js",
   "js/more.js",
+  "js/more2.js",
   "js/top/pics.js",
   "js/mid/kit.js",
   "js/mid/m1a.js",
@@ -68,6 +69,7 @@ const APP_FILES = [
   "js/room.js",
   "js/events.js",
   "js/keep.js",
+  "js/prep.js",
   "js/app.js",
   "icons/icon-192.png",
   "icons/icon-512.png",

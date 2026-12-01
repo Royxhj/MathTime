@@ -5,7 +5,7 @@ MT.store = (() => {
   const WRONG_MAX = 120;
   // 오답 복습 간격(일): 틀린 날부터 1일 뒤, 맞히면 3일 뒤, 또 맞히면 7일 뒤. 세 번 모두 맞히면 졸업
   const REVIEW = [1, 3, 7];
-  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, active: 'bird', list: {}, owned: [] }, seen: {}, ev: {}, skill: {}, room: { own: [], use: {} } });
+  const blank = () => ({ stars: {}, stats: {}, wrong: [], days: {}, badges: {}, drills: {}, graduated: 0, todayDone: {}, exams: {}, prep: [], goal: { solved: 50, days: 4 }, goalsMet: {}, pet: { food: 0, active: 'bird', list: {}, owned: [] }, seen: {}, ev: {}, skill: {}, room: { own: [], use: {} } });
 
   const pad = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -161,6 +161,9 @@ MT.store = (() => {
       d.skill = Object.fromEntries(Object.entries(d.skill && typeof d.skill === 'object' ? d.skill : {}).filter(([k, v]) => /^[\w-]+$/.test(k) && Number.isFinite(v)).map(([k, v]) => [k, Math.max(0, Math.min(7, v))]));
       const rid = v => typeof v === 'string' && /^\w{1,20}$/.test(v), rm = d.room && typeof d.room === 'object' ? d.room : {};
       d.room = { own: [...new Set((Array.isArray(rm.own) ? rm.own : []).filter(rid))].slice(0, 100), use: Object.fromEntries(Object.entries(rm.use && typeof rm.use === 'object' ? rm.use : {}).filter(([k, v]) => rid(k) && rid(v))) };
+      const int = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v) || 0));
+      d.prep = (Array.isArray(d.prep) ? d.prep : []).filter(r => r && typeof r === 'object').slice(-20).map(r => ({ day: String(r.day || '').replace(/[^\d-]/g, '').slice(0, 10), t: int(r.t, 1e14), n: int(r.n, 999), score: int(r.score, 100), sec: int(r.sec, 1e6),
+        units: Object.fromEntries(Object.entries(r.units && typeof r.units === 'object' ? r.units : {}).filter(([k, v]) => /^[\w-]{1,20}$/.test(k) && Array.isArray(v)).slice(0, 30).map(([k, v]) => [k, [int(v[0], 999), int(v[1], 999)]])) }));
       d.contest = { lo: Math.max(0, Math.min(100, +(d.contest && d.contest.lo) || 0)), hi: Math.max(0, Math.min(100, +(d.contest && d.contest.hi) || 0)) };
       if (d.pet) { d.pet.wear = noTags(d.pet.wear); for (const v of Object.values(d.pet.list || {})) if (v) v.wear = noTags(v.wear); d.pet.owned = (Array.isArray(d.pet.owned) ? d.pet.owned : []).map(noTags).slice(0, 40); if (d.pet.active) d.pet.active = noTags(d.pet.active).replace(/[^\w]/g, ''); }
       for (const w of d.wrong || []) if (w && w.p) for (const k of ['q', 'pic', 'hint', 'answerText']) w.p[k] = safeHtml(w.p[k]);
@@ -204,6 +207,7 @@ MT.store = (() => {
       d.room.use = { ...src.room.use, ...d.room.use };
       d.contest = d.contest || {}; for (const k of ['lo', 'hi']) if (src.contest && +src.contest[k] > (d.contest[k] || 0)) d.contest[k] = +src.contest[k];
       for (const [id, e] of Object.entries(src.exams || {})) { const t = (d.exams[id] = d.exams[id] || { best: 0, last: 0, n: 0 }); t.best = Math.max(t.best, e.best); t.n = Math.max(t.n, e.n); }
+      d.prep = [...d.prep, ...(src.prep || []).filter(r => !d.prep.some(x => x.t === r.t))].sort((a, b) => a.t - b.t).slice(-20);
       Object.assign(d.badges, { ...(src.badges || {}), ...d.badges });
       Object.assign(d.todayDone, src.todayDone || {});
       Object.assign(d.goalsMet, src.goalsMet || {});
