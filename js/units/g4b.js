@@ -225,7 +225,7 @@
         return { q: '기온이 가장 많이 오른 때는?', pic: g, ...choice(labels[k], labels.filter((_, i) => i !== k)),
           hint: '선이 가장 가파르게 올라간 곳을 찾아요.', steps: [`${labels.map((l, i) => `${l}: ${diffs[i] > 0 ? '+' : ''}${diffs[i]}`).join(', ')}`, `가장 많이 오른 때: <b>${labels[k]}</b>`] }; }
       if (lvl === 3) { const k = v.indexOf(Math.max(...v)); return { q: '기온이 가장 높았던 시각은?', pic: g, ...choice(HOURS[k], HOURS),
-        hint: '가장 높은 점을 찾아요.', steps: [`가장 높은 점: ${HOURS[k]} (${v[k]}°C)`] }; }
+        hint: '가장 높은 점을 찾아요.', steps: [`가장 높은 점의 기온: ${v[k]}°C`, `그 점의 아래쪽 눈금을 읽으면 <b>${HOURS[k]}</b>예요.`] }; }
       const k = R(0, 4);
       if ((v[k] + v[k + 1]) % 2) return this.problem(4);
       return { q: `${HOURS[k]} 30분의 기온은 약 몇 °C였을까요?`, pic: g, type: 'number', answer: (v[k] + v[k + 1]) / 2, unit: '°C',

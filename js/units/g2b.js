@@ -149,8 +149,9 @@
           hint: '색깔별로 표를 만들어 세어 봐요.',
           steps: [D.table(['색깔', ...COLS.map(c => c[0])], [['개수', ...counts]]), `가장 많은 색깔은 <b>${COLS[best][0]}</b>`] };
       }
-      return { q: '분류 기준으로 <b>알맞은 것</b>을 골라 보세요.', ...choice(pick(['색깔', '모양', '다리의 수']), ['예쁜 것과 예쁘지 않은 것', '좋아하는 것과 싫어하는 것', '멋진 것과 멋지지 않은 것']),
-        hint: '누가 분류해도 결과가 똑같아야 해요.', steps: ['예쁜지, 좋은지, 멋진지는 사람마다 생각이 달라요.', '누가 봐도 같은 결과가 나오는 기준을 골라요.'] };
+      const std = pick(['색깔', '모양', '다리의 수']);
+      return { q: '분류 기준으로 <b>알맞은 것</b>을 골라 보세요.', ...choice(std, ['예쁜 것과 예쁘지 않은 것', '좋아하는 것과 싫어하는 것', '멋진 것과 멋지지 않은 것']),
+        hint: '누가 분류해도 결과가 똑같아야 해요.', steps: ['예쁜지, 좋은지, 멋진지는 사람마다 생각이 달라요.', `누가 분류해도 결과가 같은 기준은 <b>${std}</b>${MT.p(std, '이에요/예요')}.`] };
     },
   });
 
@@ -162,7 +163,7 @@
       const a = R(2, 5), b = R(2, 5);
       const e = pick(['🍓', '🐟', '⭐', '🍪', '🌷']);
       if (lvl === 0) return { q: `${a}개씩 묶었어요. 모두 몇 개일까요?`, pic: D.groups(b, a, e), type: 'number', answer: a * b, unit: '개',
-        hint: `${a}씩 뛰어 세어 봐요: ${a}, ${a * 2}, …`, steps: [`${a}개씩 ${b}묶음`, `${Array(b).fill(a).join(' + ')} = <b>${a * b}</b>`] };
+        hint: `0에서 시작해서 ${a}씩 ${b}번 뛰어 세어 봐요.`, steps: [`${a}개씩 ${b}묶음`, `${Array(b).fill(a).join(' + ')} = <b>${a * b}</b>`] };
       if (lvl === 1) return { q: `${a}의 ${b}배는 얼마일까요?`, type: 'number', answer: a * b,
         hint: `${j(a, '을/를')} ${b}번 더해요.`, steps: [`${D.groups(b, a, '🔵', { size: 22 })}`, `${Array(b).fill(a).join(' + ')} = <b>${a * b}</b>`, `곱셈식: ${a} × ${b} = ${a * b}`] };
       if (lvl === 2) {
@@ -198,7 +199,7 @@
       if (lvl === 1) {
         const n = R(1000, 9999), k = R(0, 3), name = ['일', '십', '백', '천'][k];
         return { q: `${n}에서 <b>${name}의 자리</b> 숫자가 나타내는 값은 얼마일까요?`, type: 'number', answer: digitAt(n, k) * 10 ** k,
-          hint: '자릿값 표를 그려 봐요. 백의 자리 숫자 3은 300을 나타내요.',
+          hint: `자릿값 표를 그려 봐요. ${name}의 자리 숫자는 ${['1이', '10이', '100이', '1000이'][k]} 몇 개인지를 나타내요.`,
           steps: [D.place(n, PL4), `${name}의 자리 숫자는 ${digitAt(n, k)} → <b>${digitAt(n, k) * 10 ** k}</b>`] };
       }
       if (lvl === 2) {
@@ -232,7 +233,7 @@
           hint: '1 m = 100 cm예요.', steps: [`${m} m = ${m * 100} cm`, `${m * 100} + ${c} = <b>${m * 100 + c} cm</b>`] };
       }
       if (lvl === 1) {
-        const n = R(101, 599);
+        const n = R(1, 5) * 100 + R(1, 99);
         return { q: `${n} cm는 몇 m 몇 cm일까요?`, type: 'multi', fields: ['m', 'cm'], answer: [Math.floor(n / 100), n % 100],
           hint: '100 cm씩 묶으면 1 m예요.', steps: [`${n} cm = ${Math.floor(n / 100) * 100} cm + ${n % 100} cm`, `= <b>${mcm(Math.floor(n / 100), n % 100)}</b>`] };
       }

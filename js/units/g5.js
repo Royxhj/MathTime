@@ -81,7 +81,7 @@
         return {
           q: `${m}의 배수를 작은 수부터 차례로 쓸 때, <b>${k}번째</b> 수는 무엇일까요?`,
           type: 'number', answer: m * k,
-          hint: `${m}씩 뛰어 세어 봐요: ${m}, ${m * 2}, ${m * 3} …`,
+          hint: `${m}씩 뛰어 세어 봐요: ${m}, ${m * 2} … (${m}을 1배, 2배, 3배 …한 수가 ${m}의 배수예요.)`,
           steps: [
             `${m}씩 ${k}번 뛰어 세요.${D.numberLine(m * k, { jump: m, count: k, every: m })}`,
             `${Array.from({ length: k }, (_, i) => `${i + 1}번째: ${m * (i + 1)}`).join(', ')}`,

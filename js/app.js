@@ -466,6 +466,17 @@
     return Math.abs(x - p.answer) < 1e-6;
   }
 
+  // 학생이 쓴 답 (틀린 까닭을 짐작할 때 쓴다). 숫자로 읽을 수 없으면 null
+  function typedValue(p, k) {
+    if (p.type === 'choice') { const t = String(p.choices[k]).replace(/<[^>]+>/g, '').replace(/,/g, '').trim(); return /^\d+(\.\d+)?$/.test(t) ? +t : null; }
+    const v = id => { const s = typed(($(id) || {}).value || ''); return s === '' ? null : Number(s); };
+    if (p.type === 'number') return v('#ans');
+    if (p.type === 'fraction') { const n = v('#an'), d = v('#ad'); return n != null && d ? [n, d] : null; }
+    if (p.type === 'mixed') { const w = v('#aw') || 0, n = v('#an') || 0, d = v('#ad') || 1; return [w, n, d]; }
+    return null;
+  }
+  const whyBox = msg => (msg ? `<div class="why">🔎 <b>혹시 이런 실수를 했나요?</b><br>${msg}</div>` : '');
+
   // cfg: { title, back, total, next(i) → 문제, tag(p) → 작은 글, onDone(p, firstTry), finish(results) → 결과 화면 html }
   // 단계별 힌트: 무엇을 구할까 → 어떤 방법을 쓸까 → 첫 단계. 첫 단계에 답이 보이면 빼고 보여 준다
   function hintSteps(p) {
@@ -508,14 +519,15 @@
       const hs = hintSteps(st.p);
       if (!hs.length) return fbTop(`<div class="fb ${cls}"><div class="fb-title">${title}</div><div class="hint">문제를 천천히 다시 읽어 보세요.</div></div>`);
       const n = Math.min(st.hint, hs.length);
-      fbTop(`<div class="fb ${cls}"><div class="fb-title">${title}</div><ol class="hints">${hs.slice(0, n).map(x => `<li><b>${x.t}</b><div class="hint">${x.h}</div></li>`).join('')}</ol>
+      fbTop(`<div class="fb ${cls}"><div class="fb-title">${title}</div>${cls === 'retry' ? whyBox(st.why) : ''}<ol class="hints">${hs.slice(0, n).map(x => `<li><b>${x.t}</b><div class="hint">${x.h}</div></li>`).join('')}</ol>
         ${n < hs.length ? `<button class="btn ghost" id="moreHint">💡 ${n ? '다음 힌트' : '힌트 보기'} (${n}/${hs.length})</button>` : '<small class="hint-end">힌트를 모두 봤어요. 이제 풀어 볼까요?</small>'}</div>`);
       if ($('#moreHint')) $('#moreHint').onclick = () => { if (!st.done) { st.hint = n + 1; drawHints(cls, title); } };
     }
 
-    function result(ok, btn) {
+    function result(ok, btn, typedAns) {
       if (st.done) return;
       const p = st.p;
+      if (!ok && typedAns != null && MT.why) st.why = MT.why(p, typedAns);
       if (ok) MT.fx.right(); else MT.fx.wrong();
       if (ok) {
         st.results[st.i] = st.tries === 0 ? 1 : 0.5;
@@ -540,7 +552,7 @@
         if (p.type === 'choice') $app.querySelector(`.choice[data-k="${p.answer}"]`).classList.add('right');
         done(false);
         $('#fbTop').innerHTML = '';
-        fb(`<div class="fb sol"><div class="fb-title">💪 괜찮아요! 같이 풀어 봐요.</div>${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div>
+        fb(`<div class="fb sol"><div class="fb-title">💪 괜찮아요! 같이 풀어 봐요.</div>${whyBox(st.why)}${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div>
           ${p.fromWrong || !p.uid ? '' : '<p class="note-saved">📝 오답노트에 저장했어요.</p>'}${nextBtn()}</div>`);
       }
     }
@@ -550,6 +562,7 @@
       st.p = cfg.next(st.i);
       st.tries = 0;
       st.hint = 0;
+      st.why = null;
       st.done = false;
       draw();
     }
@@ -585,12 +598,12 @@
       const showHint = () => { if (st.done) return; st.hint = Math.max(1, st.hint + 1); drawHints('hintbox', '💡 힌트'); };
       if ($('#hintBtn')) $('#hintBtn').onclick = showHint;
       if (p.type === 'choice') {
-        $app.querySelectorAll('.choice').forEach(b => (b.onclick = () => result(+b.dataset.k === p.answer, b)));
+        $app.querySelectorAll('.choice').forEach(b => (b.onclick = () => result(+b.dataset.k === p.answer, b, typedValue(p, +b.dataset.k))));
       } else {
         const check = () => {
           const ok = judge(p);
           if (ok === null) return fbTop('<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요!</div></div>');
-          result(ok);
+          result(ok, null, typedValue(p));
         };
         if ($('#check')) $('#check').onclick = check;
         $app.querySelectorAll('.answer-card input').forEach((inp, k, all) => {
@@ -1313,7 +1326,7 @@
     .observe($app, { childList: true, subtree: true });
   MT.fixJosa = fixJosa;
 
-  MT.ui = { tuneSkill, freshProblem, variantOf, app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
+  MT.ui = { typedValue, whyBox, tuneSkill, freshProblem, variantOf, app: $app, header, answerUI, judge, answerText, stepsHTML, esc, toast, useKeypad, padHTML, attachKeypad, speakEl, info, unitName, allUnits, checkBadges, stars };
   applySettings();
   window.addEventListener('hashchange', route);
   route();

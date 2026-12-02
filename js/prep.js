@@ -106,10 +106,11 @@
         MT.scratch.close();
         if (a.getAttribute('href') === key) { e.preventDefault(); view(); window.scrollTo(0, 0); }
       }));
-      const answer = ok => { MT.fx.tick(); list[todo.shift()].ok = ok; MT.scratch.close(); if (todo.length) draw(); else done(false); };
-      if (p.type === 'choice') MT.ui.app.querySelectorAll('.choice').forEach(b => (b.onclick = () => answer(+b.dataset.k === p.answer)));
+      // 틀린 답은 채점 결과에서 어떤 실수였는지 짐작해 알려 준다
+      const answer = (ok, typedAns) => { MT.fx.tick(); const it = list[todo[0]]; it.ok = ok; it.why = ok || typedAns == null || !MT.why ? null : MT.why(p, typedAns); todo.shift(); MT.scratch.close(); if (todo.length) draw(); else done(false); };
+      if (p.type === 'choice') MT.ui.app.querySelectorAll('.choice').forEach(b => (b.onclick = () => answer(+b.dataset.k === p.answer, MT.ui.typedValue(p, +b.dataset.k))));
       else {
-        const next = () => { const ok = judge(p); if (ok === null) { $('#fb').innerHTML = '<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요! 모르겠으면 나중에 풀기를 눌러요.</div></div>'; return; } answer(ok); };
+        const next = () => { const ok = judge(p); if (ok === null) { $('#fb').innerHTML = '<div class="fb hintbox"><div class="fb-title">✍️ 답을 먼저 써 주세요! 모르겠으면 나중에 풀기를 눌러요.</div></div>'; return; } answer(ok, MT.ui.typedValue(p)); };
         if ($('#next')) $('#next').onclick = next;
         MT.ui.app.querySelectorAll('.answer-card input').forEach((inp, k, all) => inp.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (k < all.length - 1 && !all[k + 1].value) all[k + 1].focus(); else next(); }));
         if (useKeypad()) attachKeypad(MT.ui.app, { onOk: next });
@@ -155,8 +156,8 @@
           <button class="btn primary" id="weakAgain">약한 단원만 다시 시험 보기</button></section>` : '<section class="card"><h3>💪 약한 단원이 없어요!</h3><p>모든 단원에서 정답률이 70%를 넘었어요. 더 어려운 시험에도 도전해 봐요.</p></section>'}
         <div class="row wrap-row"><button class="btn primary" id="again">🔁 같은 범위로 새 시험</button><a class="btn ghost" href="#/prep" id="back">범위 다시 고르기</a></div>
         <h2 class="sec-title">채점 결과</h2>
-        ${list.map(({ p, ok, no }) => `<div class="exam-item ${ok ? 'ok' : 'no'}"><div class="ei-head"><b>${ok ? '⭕' : ok === false ? '❌' : '➖'} ${no + 1}번</b><small>${unitName(p.uid)}${ok === undefined ? ' · 풀지 않았어요' : ''}</small></div>
-          <div class="ei-q">${p.q}</div>${ok ? '' : `${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}<details><summary>풀이와 정답 보기</summary>${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div></details>`}</div>`).join('')}
+        ${list.map(({ p, ok, no, why }) => `<div class="exam-item ${ok ? 'ok' : 'no'}"><div class="ei-head"><b>${ok ? '⭕' : ok === false ? '❌' : '➖'} ${no + 1}번</b><small>${unitName(p.uid)}${ok === undefined ? ' · 풀지 않았어요' : ''}</small></div>
+          <div class="ei-q">${p.q}</div>${ok ? '' : `${p.pic ? `<div class="pic-wrap">${p.pic}</div>` : ''}${MT.ui.whyBox(why)}<details><summary>풀이와 정답 보기</summary>${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div></details>`}</div>`).join('')}
       </main>`;
     $('#again').onclick = () => start(cfg);
     // 주소가 그대로라서 화면만 다시 그린다

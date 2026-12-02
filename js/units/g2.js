@@ -182,8 +182,8 @@
         pic = D.groups(b, a, '🍪', { fill: '#fff4e6' });
       }
       const hint = lvl === 3
-        ? `${a}단을 차례로 외워 봐요: ${Array.from({ length: 9 }, (_, k) => `${a}×${k + 1}=${a * (k + 1)}`).slice(0, Math.min(9, b + 1)).join(', ')} … 어디에서 ${j(a * b, '이/가')} 나오나요?`
-        : `${a}씩 뛰어 세어 봐요: ${a}, ${a * 2}, ${a * 3} … ${b}번 세면 얼마일까요?`;
+        ? `${a}단을 ${a}×1부터 차례로 외워 봐요. 어디에서 ${j(a * b, '이/가')} 나오나요?`
+        : `${Array.from({ length: Math.max(1, Math.min(3, b - 1)) }, (_, k) => a * (k + 1)).join(', ')} …처럼 ${a}씩 뛰어 세어 봐요. ${b}번 세면 얼마일까요?`;
       const steps = lvl === 3 ? [
         `${a}단을 차례로 외워요.${D.numberLine(a * b, { jump: a, count: b, every: a <= 3 ? a : a })}`,
         `${a}씩 <b>${b}번</b> 뛰니까 ${j(a * b, '이/가')} 되었어요.`,

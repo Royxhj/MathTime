@@ -148,3 +148,8 @@ sup { font-size: .65em; line-height: 0; }
 .dtable { display: block; width: fit-content; max-width: 100%; overflow-x: auto; }
 .steps li > * { min-width: 0; }
 @media (max-width: 480px) { table.dtable th, table.dtable td { padding: 6px 5px; font-size: 16px; } }
+
+/* 틀린 답의 까닭 짐작 */
+.why { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 2px dashed #f59f00; line-height: 1.6; text-align: left; }
+.exam-item .why { margin: 8px 0; }
+:root[data-theme="dark"] .why { background: #2b2a20; border-color: #b08900; }

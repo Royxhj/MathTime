@@ -230,7 +230,7 @@
           hint: '외항의 곱과 내항의 곱은 같아요.', steps: [`외항의 곱 = 내항의 곱: ${txt[0]} × ${txt[3]} = ${txt[1]} × ${txt[2]}`, `□ = <b>${vals[hide]}</b>`] }; }
       if (lvl === 3) { const k = R(2, 10), N = (a + b) * k, who = R(0, 1);
         return { q: `구슬 ${N}개를 가와 나가 <b>${a} : ${b}</b>로 나누어 가지려고 해요. ${who ? '나' : '가'}는 몇 개를 가질까요?`, type: 'number', answer: who ? b * k : a * k, unit: '개',
-          hint: `전체를 ${a} + ${b} = ${a + b}으로 생각해요.`, steps: [`가: ${N} × ${f(a, a + b)} = ${a * k}`, `나: ${N} × ${f(b, a + b)} = ${b * k}`, `<b>${who ? b * k : a * k}개</b>`] }; }
+          hint: `비의 두 수 ${a}와 ${b}를 더하면 전체를 몇으로 나누어야 하는지 알 수 있어요.`, steps: [`전체를 ${a} + ${b} = ${a + b}로 생각해요.`, `가: ${N} × ${f(a, a + b)} = ${a * k}`, `나: ${N} × ${f(b, a + b)} = ${b * k}`, `<b>${who ? b * k : a * k}개</b>`] }; }
       const sugar = R(2, 5), flour = R(3, 9), m = R(2, 5);
       return { q: `쿠키를 만들 때 설탕과 밀가루를 ${sugar} : ${flour}로 넣어요. 설탕을 ${sugar * m}컵 넣는다면 밀가루는 몇 컵 넣어야 할까요?`, type: 'number', answer: flour * m, unit: '컵',
         hint: '비례식을 세워요: 설탕 : 밀가루 = ' + sugar + ' : ' + flour, steps: [`${sugar} : ${flour} = ${sugar * m} : □`, `${sugar} × □ = ${flour} × ${sugar * m}`, `□ = <b>${flour * m}</b>`] };
