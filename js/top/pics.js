@@ -34,7 +34,7 @@
   const person = (x, y, f) => Ci(x, y - 30, 8, f) + L(x, y - 21, x, y - 8, { color: INK, sw: 4 }) + L(x, y - 8, x - 6, y, { color: INK }) + L(x, y - 8, x + 6, y, { color: INK });
   // 색 테이프 n장을 겹쳐 이은 모습
   const tapes = (n, a, b, sol) => { const w = 70, o = 15, step = w - o, cs = ['#ffc9c9', '#a5d8ff', '#b2f2bb', '#ffec99', '#d0bfff'];
-    return fig(-8, -34, n * step + o + 16, 96, many(n, k => Re(k * step, 0, w, 26, cs[k % 5], { op: 0.8 })) + many(n - 1, k => Re((k + 1) * step, 0, o, 26, sol ? '#ff8787' : '#adb5bd', { dash: '4 3' })) + span(0, w, 44, a) + (n > 1 ? T(step + o / 2, -16, sol ? `겹친 곳 ${n - 1}군데` : b, RED, 14) : ''), 330); };
+    return fig(-8, -34, n * step + o + 16, 106, many(n, k => Re(k * step, 0, w, 26, cs[k % 5], { op: 0.8 })) + many(n - 1, k => Re((k + 1) * step, 0, o, 26, sol ? '#ff8787' : '#adb5bd', { dash: '4 3' })) + span(0, w, 44, a) + (n > 1 ? T(step + o / 2, -16, sol ? `겹친 곳 ${n - 1}군데` : b, RED, 14) : ''), 330); };
   // 앞에서 본 상자 (직육면체). 실제 비율에 가깝게
   function box(a, b, c, o = {}) {
     const k = 120 / Math.max(a, b * 0.7, c), w = Math.max(46, a * k), h = Math.max(36, c * k), d = Math.max(26, b * k * 0.5), dy = d * 0.6, f = o.fill || SKY;
@@ -235,4 +235,6 @@
   }
   for (const id of Object.keys(PICS)) for (const bank of [MT.top, MT.hard]) if (bank[id]) bank[id] = bank[id].map(g => () => addPic(id, g()));
   MT.topPics = PICS;
+  // 다른 문제 은행(학원 심화)에서도 같은 그림 도구를 쓴다
+  MT.picx = { D, C, rad, INK, SKY, SUN, LEAF, ROSE, LILAC, RED, BLUE, GRAY, r1, fig, L, dash, P, Re, Ci, El, Pa, dot, T, many, mid, span, spanV, ang, angle, reg, grid, cap, tree, person, tapes, box, boxFig, blocks, bars, plot, tank, cyl, card, plain, ok };
 })();

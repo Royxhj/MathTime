@@ -302,6 +302,7 @@
     $app.innerHTML = header(`${g.icon} ${MT.gradeName(g.grade)}`, '#/') + `
       <main class="wrap">
         <a class="card contest-card prep-card" href="#/prep/${g.grade}"><span class="mc-icon">📝</span><span class="mc-body"><b>시험 대비</b><small>시험 범위와 시간을 정해서 풀고, 약한 단원을 찾아요</small></span><span class="go">▶</span></a>
+        ${g.grade < 7 ? `<a class="card contest-card prep-card" href="#/strategy"><span class="mc-icon">🧭</span><span class="mc-body"><b>학원 문제 푸는 방법</b><small>과부족, 거꾸로 풀기, 나무 심기처럼 자주 쓰는 방법을 그림으로 배워요</small></span><span class="go">▶</span></a>` : ''}
         ${g.semesters.map((s, si) => `
           <div class="sem-head"><h2 class="sec-title">${s.name}</h2>
             <a class="btn mini exam-link" href="#/exam/${g.grade}-${si}">📋 ${s.name} 총정리${S.data().exams[`sem${g.grade}-${si}`] ? ` · 최고 ${S.data().exams[`sem${g.grade}-${si}`].best}점` : ''}</a></div>
@@ -339,6 +340,8 @@
         </div>
         <p class="contest-tip">👑 최상위도 쉽다면? <a class="link" href="#/contest">🧠 경시·추론 문제</a>에 도전해 보세요.</p>
         <a class="menu-btn exam wide" href="#/unit/${id}/exam"><span>📋</span>단원 평가<small>10문제 · 힌트 없이 실력 확인${S.data().exams[id] ? ` · 최고 ${S.data().exams[id].best}점` : ''}</small></a>
+        ${g.grade < 7 ? `<a class="menu-btn write wide" href="#/write/${id}"><span>✍️</span>서술형 연습<small>풀이 과정의 빈칸을 채우며 서술형 답안 쓰는 법을 익혀요</small>${stars(st[id + '@w'] || 0)}</a>
+        <a class="menu-btn strat wide" href="#/strategy"><span>🧭</span>학원 문제 푸는 방법<small>과부족, 거꾸로 풀기 같은 방법을 그림으로 배워요</small></a>` : ''}
       </main>`;
   }
 
@@ -373,6 +376,8 @@
   // ======================================================================
   // 문제 풀이 엔진 (단원 연습, 오늘의 학습, 오답노트가 함께 쓴다)
   // ======================================================================
+  // 학원 문제 푸는 방법 안내 (초등 도전 이상 문제에만)
+  const strat = p => (MT.strategyLink && p && (p.uid || '').startsWith('g') && p.lv >= 5 ? MT.strategyLink(p) : '');
   function answerText(p) {
     if (p.answerText) return p.answerText;
     if (p.type === 'fraction') return (p.answer[0] < 0 ? '−' : '') + MT.f(Math.abs(p.answer[0]), p.answer[1]);
@@ -524,7 +529,7 @@
       const hs = hintSteps(st.p);
       if (!hs.length) return fbTop(`<div class="fb ${cls}"><div class="fb-title">${title}</div><div class="hint">문제를 천천히 다시 읽어 보세요.</div></div>`);
       const n = Math.min(st.hint, hs.length);
-      fbTop(`<div class="fb ${cls}"><div class="fb-title">${title}</div>${cls === 'retry' ? whyBox(st.why) : ''}<ol class="hints">${hs.slice(0, n).map(x => `<li><b>${x.t}</b><div class="hint">${x.h}</div></li>`).join('')}</ol>
+      fbTop(`<div class="fb ${cls}"><div class="fb-title">${title}</div>${cls === 'retry' ? whyBox(st.why) + strat(st.p) : ''}<ol class="hints">${hs.slice(0, n).map(x => `<li><b>${x.t}</b><div class="hint">${x.h}</div></li>`).join('')}</ol>
         ${n < hs.length ? `<button class="btn ghost" id="moreHint">💡 ${n ? '다음 힌트' : '힌트 보기'} (${n}/${hs.length})</button>` : '<small class="hint-end">힌트를 모두 봤어요. 이제 풀어 볼까요?</small>'}</div>`);
       if ($('#moreHint')) $('#moreHint').onclick = () => { if (!st.done) { st.hint = n + 1; drawHints(cls, title); } };
     }
@@ -557,7 +562,7 @@
         if (p.type === 'choice') $app.querySelector(`.choice[data-k="${p.answer}"]`).classList.add('right');
         done(false);
         $('#fbTop').innerHTML = '';
-        fb(`<div class="fb sol"><div class="fb-title">💪 괜찮아요! 같이 풀어 봐요.</div>${whyBox(st.why)}${stepsHTML(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div>
+        fb(`<div class="fb sol"><div class="fb-title">💪 괜찮아요! 같이 풀어 봐요.</div>${whyBox(st.why)}${stepsHTML(p)}${strat(p)}<div class="answer-line">정답: <b>${answerText(p)}</b></div>
           ${p.fromWrong || !p.uid ? '' : '<p class="note-saved">📝 오답노트에 저장했어요.</p>'}${nextBtn()}</div>`);
       }
     }

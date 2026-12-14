@@ -4,6 +4,7 @@ const { read, vals, differ } = require('./tool');
 const { review, badLesson } = require('./steps');
 const COMMON = require('./common'), MORE = require('./more');
 const SOLVE = Object.assign({}, ...[2, 3, 4, 5, 6].map(g => require(`./g${g}`).units));
+const ACAD = require('./acad').units; // 학원 심화+ 문제를 다시 푸는 방법 (먼저 살펴본다)
 const CONCEPT = /설명(으로|을)|알맞은 (것|단위)|분류 기준|기준으로 분류/;
 const skel = t => t.replace(/\d+(\.\d+)?/g, '#').replace(/(십이|십일|[삼사오육칠팔구십])각/g, '○각').replace(/[^\x00-\x7F가-힣㄰-㆏]/g, '').slice(0, 60);
 module.exports = function solveAll(units, fail, verbose) {
@@ -14,7 +15,7 @@ module.exports = function solveAll(units, fail, verbose) {
   const gen = (id, where, f, times) => {
     for (let k = 0; k < times; k++) {
       let p; try { p = f(); } catch (e) { fail(where, '만들다가 오류 ' + e.message); return; }
-      const t = read(p.q), h = solve([...MORE, ...(SOLVE[id] || []), ...COMMON], t, p);
+      const t = read(p.q), h = solve([...(where.includes('학원 심화+') ? ACAD[id] || [] : []), ...MORE, ...(SOLVE[id] || []), ...COMMON], t, p);
       n.all++;
       // 정답을 썼는데 실수라고 하면 안 된다
       if (/^(number|fraction|mixed)$/.test(p.type) && MT.why({ ...p, uid: id }, p.answer)) fail(`${where} 실수 알려 주기`, `정답인데 실수라고 해요 | ${t.slice(0, 120)}`);
@@ -36,7 +37,7 @@ module.exports = function solveAll(units, fail, verbose) {
     MT.top[u.id].forEach((f, i) => gen(u.id, `${u.id} 최상위 ${i + 1}번`, f, 200));
     (MT.acad[u.id] || []).forEach((f, i) => gen(u.id, `${u.id} 학원 심화 ${i + 1}번`, f, 300));
     (MT.acad2[u.id] || []).forEach((f, i) => gen(u.id, `${u.id} 학원 심화+ ${i + 1}번`, f, 300));
-    for (const s of SOLVE[u.id] || []) if (!used.has(s)) fail(`${u.id} 다시 풀기`, `맞는 문제가 없어요: ${s[0]}`);
+    for (const s of [...(SOLVE[u.id] || []), ...(ACAD[u.id] || [])]) if (!used.has(s)) fail(`${u.id} 다시 풀기`, `맞는 문제가 없어요: ${s[0]}`);
   }
   if (units.length > 30) for (const s of [...MORE, ...COMMON]) if (!used.has(s)) fail('다시 풀기', `맞는 문제가 없어요: ${s[0]}`);
   if (verbose) { console.log(`\n아직 다시 풀지 못하는 문제 ${left.size}가지`); for (const x of left.values()) console.log(' · ' + x.slice(0, 190)); }

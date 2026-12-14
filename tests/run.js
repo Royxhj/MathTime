@@ -105,11 +105,11 @@ section('도전·심화·최상위·학원 심화', () => {
 });
 
 // 그림: 규칙이 모두 쓰이는지, 크기가 알맞은지, 문제에 없는 답이 그림에 적혀 있지 않은지
-section('최상위 그림', () => {
+section('최상위·학원 심화 그림', () => {
   let pics = 0;
-  for (const [id, rules] of Object.entries(MT.topPics)) {
+  for (const [all, banks] of [[MT.topPics, [MT.top, MT.hard]], [MT.acadPics, [MT.acad, MT.acad2]]]) for (const [id, rules] of Object.entries(all)) {
     const used = new Set();
-    for (const g of [...MT.top[id], ...MT.hard[id]]) for (let k = 0; k < 80; k++) {
+    for (const g of banks.flatMap(b => b[id] || [])) for (let k = 0; k < 80; k++) {
       const p = tryGen(id, g); if (!p) break;
       const t = plain(p.q), e = rules.find(x => x[0].test(t)); if (!e) continue;
       if (p.pic) used.add(e); else continue;
@@ -123,6 +123,27 @@ section('최상위 그림', () => {
     for (const e of rules) if (!used.has(e)) fail(`${id} 그림 ${e[0].source}`, '한 번도 쓰이지 않았어요');
   }
   return `${pics}장`;
+});
+
+// 학원 문제 푸는 방법과 서술형 연습: 방법마다 맞는 문제가 있는지, 서술형 빈칸의 답이 풀이 식과 맞는지
+section('푸는 방법·서술형', () => {
+  const elem = units.filter(u => u.grade < 7), hit = new Map(MT.strategies.map(s => [s, 0]));
+  let blanks = 0, probs = 0;
+  for (const u of elem) for (const b of [MT.acad2, MT.acad, MT.top, MT.hard]) for (const g of (b[u.id] || [])) for (let k = 0; k < 6; k++) {
+    const p = tryGen(u.id, g); if (!p) break;
+    const s = MT.strategyOf(p); if (s) hit.set(s, hit.get(s) + 1);
+    const cuts = p.steps.filter(x => !/<svg/.test(x)).map(MT.writeCut).filter(Boolean);
+    if (cuts.length < 2) continue;
+    probs++;
+    for (const [a, v] of cuts) {
+      blanks++;
+      // 빈칸 앞의 식을 계산하면 빈칸의 값이 나와야 한다 (계산할 수 있는 식만)
+      const e = a.replace(/(\d),(?=\d{3})/g, '$1').replace(/=\s*$/, '').split(/[=:→,]/).pop().replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/[^\d+\-*/(). ]/g, '').trim();
+      if (/^[\d.]+( *[+\-*/] *[\d.(]+[\d.)]*)+$/.test(e)) { let r; try { r = Function('return ' + e)(); } catch { continue; } if (Number.isFinite(r) && Math.abs(r - Number(v.replace(/,/g, ''))) > 1e-6 && !/[가-힣]\s*[\d.]+\s*[+\-*/]/.test(a.split('=').slice(-2)[0])) fail(`${u.id} 서술형 빈칸`, `식과 빈칸이 달라요 | ${a}[${v}] (식: ${e} = ${r})`); }
+    }
+  }
+  for (const [s, c] of hit) if (c < 5) fail(`푸는 방법 ${s.name}`, `맞는 문제가 ${c}개뿐이에요`);
+  return `방법 ${hit.size}가지, 서술형 ${probs}문제·빈칸 ${blanks}개`;
 });
 
 // ---------- 경시: 문제 글과 그림만 보고 다른 방법으로 다시 풀어 답을 비교한다 ----------

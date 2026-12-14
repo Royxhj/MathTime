@@ -153,3 +153,21 @@ sup { font-size: .65em; line-height: 0; }
 .why { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 2px dashed #f59f00; line-height: 1.6; text-align: left; }
 .exam-item .why { margin: 8px 0; }
 :root[data-theme="dark"] .why { background: #2b2a20; border-color: #b08900; }
+
+/* 학원 문제 푸는 방법 */
+.strategy-card { border-color: #12b886; background: linear-gradient(90deg, var(--card), rgba(18, 184, 134, .1)); margin: 8px 0; }
+.strategy-link { display: block; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: rgba(18, 184, 134, .1); border: 2px solid #12b886; color: var(--ink); text-decoration: none; font-size: .95em; line-height: 1.5; }
+.strategy-q .q-text { margin: 6px 0; }
+.strategy-q details { margin: 8px 0; }
+.strategy-q .btn.mini { margin-top: 4px; }
+
+/* 서술형 연습 */
+.menu-btn.write { background: #e8590c; margin-top: 10px; }
+.menu-btn.strat { background: #0ca678; margin-top: 10px; }
+.write-steps li { margin: 8px 0; line-height: 2; }
+.write-steps li.now { background: rgba(255, 212, 59, .18); border-radius: 10px; padding-top: 4px; padding-bottom: 4px; padding-right: 8px; }
+.write-steps .w-blank { width: 5.5em; min-width: 0; display: inline-block; margin: 0 4px; padding: 4px 6px; font-size: 1em; text-align: center; }
+.w-ok { color: #2f9e44; }
+.w-miss { color: #e03131; }
+.write-model { margin: 8px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 2px dashed #ced4da; text-align: left; }
+.write-model ol { margin: 6px 0; padding-left: 22px; }
