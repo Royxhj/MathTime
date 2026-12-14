@@ -88,7 +88,7 @@ section('단원과 개념 설명', () => {
   return `${units.length}단원`;
 });
 section('기본 문제 (단원마다 5단계)', () => { const a = made; for (const u of units) for (let lv = 0; lv < 5; lv++) run(`${u.id} ${lv + 1}단계`, () => MT.units[u.id].problem(lv), 300, 15); return `${made - a}문제`; });
-section('도전·심화·최상위', () => {
+section('도전·심화·최상위·학원 심화', () => {
   const a = made; let t = 0;
   for (const u of units) {
     if (MT.challenge[u.id]) run(`${u.id} 도전`, MT.challenge[u.id], 150, 3); else fail(u.id, '도전 문제가 없어요');
@@ -96,6 +96,8 @@ section('도전·심화·최상위', () => {
     if ((MT.top[u.id] || []).length < 5) fail(u.id, '최상위 틀이 5개보다 적어요');
     (MT.hard[u.id] || []).forEach((g, i) => { t++; run(`${u.id} 심화 ${i + 1}번`, g, 200, 8); });
     (MT.top[u.id] || []).forEach((g, i) => { t++; run(`${u.id} 최상위 ${i + 1}번`, g, 200, 8); });
+    if (u.grade <= 6 && ((MT.acad || {})[u.id] || []).length < 2) fail(u.id, '학원 심화 틀이 2개보다 적어요');
+    ((MT.acad || {})[u.id] || []).forEach((g, i) => { t++; run(`${u.id} 학원 심화 ${i + 1}번`, g, 200, 8); });
   }
   return `틀 ${t}개, ${made - a}문제`;
 });

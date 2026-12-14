@@ -12,19 +12,20 @@
     hard: { name: '도전', icon: '🏆', lv: [[3, 4], [4, 'C'], ['C', 'H'], ['C', 'H'], ['H']], key: '@h', desc: '응용 문제에 도전' },
     deep: { name: '심화', icon: '🔥', lv: [['H'], ['H'], ['H'], ['H', 'T'], ['H', 'T']], key: '@d', desc: '여러 단계로 푸는 어려운 문제' },
     top: { name: '최상위', icon: '👑', lv: [['T'], ['T'], ['T'], ['T'], ['T']], key: '@t', desc: '깊이 생각해야 하는 최고 난도' },
+    acad: { name: '학원 심화', icon: '🎓', lv: [['T', 'A'], ['A'], ['A'], ['A', 'T'], ['A']], key: '@a', desc: '학원 시험처럼 조건이 여러 개인 문제' },
   };
 
   // ---------- 문제 만들기: 난이도 고르기 + 같은 문제 반복 막기 ----------
-  // spec: 0~4(단원 기본 단계), 'H'(심화 문제 은행), 'T'(최상위 문제 은행), 'C'(도전 문제), 또는 그 배열(무작위로 하나)
-  const LADDER = [0, 1, 2, 3, 4, 'C', 'H', 'T'];
-  const LADDER_NAME = ['기본 1', '기본 2', '실력 1', '실력 2', '실력 3', '도전', '심화', '최상위'];
+  // spec: 0~4(단원 기본 단계), 'H'(심화 문제 은행), 'T'(최상위 문제 은행), 'A'(학원 심화 문제 은행), 'C'(도전 문제), 또는 그 배열(무작위로 하나)
+  const LADDER = [0, 1, 2, 3, 4, 'C', 'H', 'T', 'A'];
+  const LADDER_NAME = ['기본 1', '기본 2', '실력 1', '실력 2', '실력 3', '도전', '심화', '최상위', '학원 심화'];
   const clampLv = x => Math.max(0, Math.min(LADDER.length - 1, x));
   // 단원 실력(0~7). 아직 기록이 없으면 받은 별을 보고 정한다
   function skillOf(id) {
     const d = S.data(), v = (d.skill || {})[id];
     if (Number.isFinite(v)) return clampLv(v);
     const st = d.stars, got = k => st[id + k] >= 3;
-    return got('@t') ? 7 : got('@d') ? 6.5 : got('@h') ? 5.5 : got('') ? 4.5 : 3;
+    return got('@a') ? 7.5 : got('@t') ? 7 : got('@d') ? 6.5 : got('@h') ? 5.5 : got('') ? 4.5 : 3;
   }
   // 문제를 풀 때마다 실력을 조금씩 고친다. 지금 실력보다 훨씬 쉬운 문제를 맞히거나 훨씬 어려운 문제를 틀린 것은 세지 않는다
   function tuneSkill(p, firstTry) {
@@ -40,8 +41,9 @@
     if (s === 'C') return MT.challenge[id] ? MT.challenge[id]() : def.problem(4);
     // tpl: 어떤 틀로 만든 문제인지 (한 판에서 같은 틀을 피할 때 쓴다)
     const from = (bank, name) => { const k = MT.R(0, bank.length - 1), p = bank[k](); p.tpl = name + k; return p; };
-    if (s === 'T' && MT.top && MT.top[id] && MT.top[id].length) return from(MT.top[id], 'T');
-    if (s === 'H' || s === 'T') {
+    if (s === 'A' && MT.acad && MT.acad[id] && MT.acad[id].length) return from(MT.acad[id], 'A');
+    if ((s === 'T' || s === 'A') && MT.top && MT.top[id] && MT.top[id].length) return from(MT.top[id], 'T');
+    if (s === 'H' || s === 'T' || s === 'A') {
       const bank = (MT.hard[id] || []).concat(MT.challenge[id] ? [MT.challenge[id]] : []);
       return bank.length ? from(bank, 'H') : def.problem(4);
     }
@@ -91,6 +93,7 @@
       if (MT.challenge[id]) gens.push([5, MT.challenge[id], 8]);
       (MT.hard[id] || []).forEach(g => gens.push([6, g, 8]));
       ((MT.top || {})[id] || []).forEach(g => gens.push([7, g, 8]));
+      ((MT.acad || {})[id] || []).forEach(g => gens.push([8, g, 8]));
     }
     let best = [], top = 0.7;
     for (const [lv, gen, n] of gens) for (let k = 0; k < n; k++) {
@@ -305,7 +308,7 @@
               <a class="unit-card" href="#/unit/${u.id}" style="--c:${g.color}">
                 <span class="u-icon">${u.icon}</span>
                 <span class="u-title">${u.title}</span>
-                <span class="u-stars">${stars(st[u.id] || 0)}${st[u.id + '@t'] >= 3 ? ' <span title="최상위 성공">👑</span>' : st[u.id + '@d'] >= 3 ? ' <span title="심화 성공">🔥</span>' : st[u.id + '@h'] >= 3 ? ' <span title="도전 성공">🏆</span>' : ''}</span>
+                <span class="u-stars">${stars(st[u.id] || 0)}${st[u.id + '@a'] >= 3 ? ' <span title="학원 심화 성공">🎓</span>' : st[u.id + '@t'] >= 3 ? ' <span title="최상위 성공">👑</span>' : st[u.id + '@d'] >= 3 ? ' <span title="심화 성공">🔥</span>' : st[u.id + '@h'] >= 3 ? ' <span title="도전 성공">🏆</span>' : ''}</span>
               </a>`).join('')}
           </div>`).join('')}
       </main>`;

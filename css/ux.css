@@ -71,7 +71,7 @@
   .u-icon { font-size: 26px; }
   .u-title { font-size: 17px; line-height: 1.35; }
   .unit-card .stars { font-size: 18px; letter-spacing: 1px; }
-  .tiers { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .tiers { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .tier { padding: 10px 2px; }
   .tier .t-icon { font-size: 30px; }
   .tier b { font-size: 16px; }

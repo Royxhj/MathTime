@@ -107,7 +107,7 @@ MT.why = (() => {
     const sides = qt.match(/가로가? (\d+) ?cm.*세로가? (\d+) ?cm/);
     if (sides && /넓이/.test(qt)) check(2 * (+sides[1] + +sides[2]), '넓이가 아니라 <b>둘레</b>를 구한 것 같아요. 넓이는 가로 × 세로예요.', 1);
     if (sides && /둘레/.test(qt)) check(+sides[1] * +sides[2], '둘레가 아니라 <b>넓이</b>를 구한 것 같아요. 둘레는 네 변의 길이를 모두 더해요.', 1);
-    if (Math.abs(x - ans) === 1 && /사이|번째|간격|나무|가로등|도막|자르|양 끝|부터|까지|며칠/.test(qt)) check(x, '하나 차이예요! <b>처음과 끝</b>을 빼먹거나 두 번 세지 않았는지 그림을 그려 확인해요.', 2);
+    if (Math.abs(x - ans) === 1 && /사이|번째|간격|나무|가로등|도막|자르|양 끝|부터|까지/.test(qt)) check(x, '하나 차이예요! <b>처음과 끝</b>을 빼먹거나 두 번 세지 않았는지 그림을 그려 확인해요.', 2);
     if (qn.some(v => near(v, x)) && !hits.length) check(x, '문제에 나온 수를 그대로 쓴 것 같아요. <b>무엇을 구하는지</b> 다시 읽어 봐요.', 5);
     return hits.length ? hits.sort((a, b) => a[0] - b[0])[0][1] : null;
   }
