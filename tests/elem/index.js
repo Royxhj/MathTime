@@ -35,6 +35,7 @@ module.exports = function solveAll(units, fail, verbose) {
     MT.hard[u.id].forEach((f, i) => gen(u.id, `${u.id} 심화 ${i + 1}번`, f, 200));
     MT.top[u.id].forEach((f, i) => gen(u.id, `${u.id} 최상위 ${i + 1}번`, f, 200));
     (MT.acad[u.id] || []).forEach((f, i) => gen(u.id, `${u.id} 학원 심화 ${i + 1}번`, f, 300));
+    (MT.acad2[u.id] || []).forEach((f, i) => gen(u.id, `${u.id} 학원 심화+ ${i + 1}번`, f, 300));
     for (const s of SOLVE[u.id] || []) if (!used.has(s)) fail(`${u.id} 다시 풀기`, `맞는 문제가 없어요: ${s[0]}`);
   }
   if (units.length > 30) for (const s of [...MORE, ...COMMON]) if (!used.has(s)) fail('다시 풀기', `맞는 문제가 없어요: ${s[0]}`);

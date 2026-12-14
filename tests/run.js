@@ -98,6 +98,8 @@ section('도전·심화·최상위·학원 심화', () => {
     (MT.top[u.id] || []).forEach((g, i) => { t++; run(`${u.id} 최상위 ${i + 1}번`, g, 200, 8); });
     if (u.grade <= 6 && ((MT.acad || {})[u.id] || []).length < 2) fail(u.id, '학원 심화 틀이 2개보다 적어요');
     ((MT.acad || {})[u.id] || []).forEach((g, i) => { t++; run(`${u.id} 학원 심화 ${i + 1}번`, g, 200, 8); });
+    if (u.grade <= 6 && ((MT.acad2 || {})[u.id] || []).length < 2) fail(u.id, '더 어려운 학원 심화 틀이 2개보다 적어요');
+    ((MT.acad2 || {})[u.id] || []).forEach((g, i) => { t++; run(`${u.id} 학원 심화+ ${i + 1}번`, g, 200, 8); });
   }
   return `틀 ${t}개, ${made - a}문제`;
 });
